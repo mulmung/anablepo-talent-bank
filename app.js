@@ -53,7 +53,7 @@ function setAMode(m) {
   aMode = m; $$('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
   $('#aPin2Wrap').classList.toggle('hide', m !== 'signup'); $('#aPin2').required = m === 'signup';
   $('#aBtn').textContent = m === 'signup' ? '가입하기' : '로그인';
-  $('#aHint').textContent = m === 'signup' ? '이름과 숫자 4자리를 꼭 기억해 주세요. 다음에 로그인할 때 써요.' : '처음이면 위에서 ‘회원가입’을 눌러 주세요.';
+  $('#aHint').textContent = m === 'signup' ? '가입하면 관리자가 승인한 뒤에 로그인할 수 있어요. 이름과 번호를 꼭 기억해 주세요.' : '처음이면 위에서 ‘회원가입’을 눌러 주세요.';
   $('#aErr').textContent = '';
 }
 $$('.seg button').forEach(b => b.onclick = () => setAMode(b.dataset.m));
@@ -67,6 +67,7 @@ $('#aForm').onsubmit = async e => {
   $('#aBtn').disabled = true; $('#aErr').textContent = '';
   try {
     const r = await rpc(aMode === 'signup' ? 'signup' : 'login', { p_name: name, p_pin: pin });
+    if (r.pending) { $('#aPin').value = $('#aPin2').value = ''; setAMode('login'); $('#aName').value = r.name; $('#aErr').innerHTML = '<span style="color:var(--ok)">가입 신청이 완료됐어요! 관리자가 승인하면 같은 이름과 번호로 로그인할 수 있어요.</span>'; return }
     token = r.token; ls.set(TK, token); ME = r.me;
     $('#aPin').value = $('#aPin2').value = '';
     enterApp(aMode === 'signup' ? `${ME.name}님, 가입을 환영해요!` + (ME.role === 'admin' ? ' (첫 관리자)' : '') : `${ME.name}님, 반가워요`);
@@ -121,6 +122,7 @@ async function loadHome() {
   try {
     const h = await call('home'); ME = h.me; renderMe();
     $('#adminStats').classList.toggle('hide', !h.stats);
+    const pn = h.stats ? h.stats.pending || 0 : 0; $('#pendBar').classList.toggle('hide', !pn); $('#pendN').textContent = pn;
     if (h.stats) { $('#stN').textContent = num(h.stats.n); $('#stT').textContent = num(h.stats.total); $('#stD').textContent = num(h.stats.given); $('#stU').textContent = num(h.stats.used) }
     const ev = h.events || [];
     $('#homeEvents').innerHTML = ev.length ? ev.map(e => `<div class="ev${e.claimed ? ' done' : ''}">
@@ -136,16 +138,28 @@ function renderMe() {
   $('#myBalN').textContent = num(ME.balance); $('#myName').textContent = ME.name + (isAdmin() ? ' · 관리자' : '');
   $('#homeT').textContent = isAdmin() ? '달란트 현황' : `${ME.name}님의 달란트`;
 }
+$('#pendBar').onclick = () => nav('people');
 $('#evRefresh').onclick = () => { loadHome(); toast('새로고침했어요') };
 setInterval(() => { if (token && tab === 'home' && !document.hidden && $('#scanOv').classList.contains('hide')) loadHome() }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && token && tab === 'home') loadHome() });
 
 // ===== 명단 =====
-async function loadMembers() { try { MEMBERS = await call('admin_members'); renderPeople(); renderFest(); renderAdmins() } catch (e) { fail(e) } }
+let PENDING = [];
+async function loadMembers() { try { const all = await call('admin_members'); MEMBERS = all.filter(m => m.status !== 'pending'); PENDING = all.filter(m => m.status === 'pending').sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); renderReq(); renderPeople(); renderFest(); renderAdmins() } catch (e) { fail(e) } }
+function renderReq() {
+  $('#reqBox').classList.toggle('hide', !PENDING.length); $('#reqN').textContent = PENDING.length + '명';
+  $('#reqList').innerHTML = PENDING.map(p => `<div class="row req"><div class="nm" style="cursor:default"><b>${esc(p.name)}</b><div class="muted">${fmtT(p.created_at)} 신청</div></div><button class="ghost danger" data-rej="${esc(p.id)}">거절</button><button class="ok" data-apv="${esc(p.id)}">승인</button></div>`).join('');
+}
+$('#reqList').onclick = async e => {
+  const a = e.target.closest('[data-apv]'), r = e.target.closest('[data-rej]'); if (!a && !r) return;
+  const id = (a || r).dataset.apv || (a || r).dataset.rej, p = PENDING.find(x => x.id === id);
+  if (r && !await ask('가입 거절', `${p.name}님의 가입 신청을 거절할까요? 다시 가입하려면 새로 신청해야 해요.`, '거절')) return;
+  try { await call('admin_approve', { p_id: id, p_approve: !!a }); toast(a ? `${p.name}님 가입을 승인했어요` : '거절했어요'); loadMembers() } catch (err) { fail(err) }
+};
 function renderPeople() {
   const q = $('#pSearch').value.trim(), so = $('#pSort').value;
   const ps = MEMBERS.filter(p => !q || p.name.includes(q)).sort(so === 'name' ? (a, b) => a.name.localeCompare(b.name, 'ko') : (a, b) => b.balance - a.balance || a.name.localeCompare(b.name, 'ko'));
-  if (!MEMBERS.length) { $('#pList').innerHTML = '<div class="empty"><b>아직 명단이 비어 있어요</b>회원가입하거나 아래 “사람 추가”로 등록해 보세요.</div>'; return }
+  if (!MEMBERS.length) { $('#pList').innerHTML = '<div class="empty"><b>아직 명단이 비어 있어요</b>가입 신청을 승인하거나 아래 “사람 추가”로 등록해 보세요.</div>'; return }
   if (!ps.length) { $('#pList').innerHTML = '<p class="muted">찾는 사람이 없어요.</p>'; return }
   $('#pList').innerHTML = ps.map(p => `<div class="row">
     ${selMode ? `<input type="checkbox" class="ck" data-ck="${esc(p.id)}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택">` : ''}
