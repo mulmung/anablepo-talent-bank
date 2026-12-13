@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261213173006';
+const VER = '20261213180508';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -80,13 +80,14 @@ async function signOut() { if (!await ask('로그아웃', '이 기기에서 로�
 function showAuth() { $('#app').classList.add('hide'); $('#auth').classList.remove('hide'); menuOpen(false); stopScan() }
 
 // ===== 메뉴 / 화면 이동 =====
-const TITLES = { people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
+const TITLES = { mail: '우편함', people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
+let UNREAD = 0;
 const ADMIN_ONLY = ['people', 'fest', 'events', 'admins'];
 function buildMenu() {
   const items = isAdmin()
-    ? [['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
-    : [['logs', '내 기록', '내가 받고 쓴 달란트']];
-  $('#menuList').innerHTML = items.map(([t, a, b]) => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}>${a}<small>${b}</small></button>`).join('') + '<hr><button data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
+    ? [['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
+    : [['mail', '우편함', '공지 확인'], ['logs', '내 기록', '내가 받고 쓴 달란트']];
+  $('#menuList').innerHTML = items.map(([t, a, b]) => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + '<hr><button data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
 }
 const menuOpen = o => { $('#menu').classList.toggle('hide', !o); $('#menuBtn').setAttribute('aria-expanded', o); $('#menuBtn').setAttribute('aria-label', o ? '메뉴 닫기' : '메뉴 열기') };
 function show(t) {
@@ -106,7 +107,7 @@ $('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) re
 $('#homeBtn').onclick = goHome; $('#backBtn').onclick = goHome;
 document.addEventListener('click', e => { if (!$('#menu').classList.contains('hide') && !e.target.closest('#topbar')) menuOpen(false) });
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (!TITLES[t]) fromHome = false; show(t) });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); $('#noteOv').classList.add('hide'); $('#composeOv').classList.add('hide'); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
 
 function load(t) {
   if (t === 'home') return loadHome();
@@ -115,6 +116,7 @@ function load(t) {
   if (t === 'logs') return loadLogs();
   if (t === 'events') return loadEvents();
   if (t === 'admins') return loadMembers();
+  if (t === 'mail') return loadMail();
 }
 const fail = e => toast(e.message || '문제가 생겼어요');
 
@@ -123,6 +125,8 @@ async function loadHome() {
   try {
     const h = await call('home'); ME = h.me; renderMe();
     $('#adminStats').classList.toggle('hide', !h.stats);
+    setUnread(h.mail ? +h.mail.unread : 0); const lt = h.mail && h.mail.latest;
+    $('#mailBar').classList.toggle('hide', !UNREAD || !lt); if (lt) { $('#mailTitle').textContent = lt.title; $('#mailN').textContent = UNREAD; $('#mailBar').dataset.id = lt.id }
     const pn = h.stats ? h.stats.pending || 0 : 0; $('#pendBar').classList.toggle('hide', !pn); $('#pendN').textContent = pn;
     if (h.stats) { $('#stN').textContent = num(h.stats.n); $('#stT').textContent = num(h.stats.total); $('#stD').textContent = num(h.stats.given); $('#stU').textContent = num(h.stats.used) }
     const ev = h.events || [];
@@ -140,6 +144,7 @@ function renderMe() {
   $('#homeT').textContent = isAdmin() ? '달란트 현황' : `${ME.name}님의 달란트`;
 }
 $('#pendBar').onclick = () => nav('people');
+$('#mailBar').onclick = () => { openAfter = +$('#mailBar').dataset.id; mTab = 'in'; nav('mail') };
 $('#evRefresh').onclick = () => { loadHome(); toast('새로고침했어요') };
 setInterval(() => { if (token && tab === 'home' && !document.hidden && $('#scanOv').classList.contains('hide')) loadHome() }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && token && tab === 'home') loadHome() });
@@ -223,6 +228,86 @@ $('#eDel').onclick = async () => {
   const p = byId(gTargets[0]); closeGive();
   if (await ask(p.name + ' 삭제', '명단에서 지우고 로그인도 막아요. 지금까지의 기록은 남아요.', '삭제')) { try { await call('admin_remove_member', { p_id: p.id }); toast('삭제했어요'); loadMembers() } catch (e) { fail(e) } }
 };
+
+// ===== 우편함 =====
+let INBOX = [], SENT = [], mTab = 'in', openAfter = null, cpEdit = null, cpTarget = 'all';
+const cpSel = new Set();
+function setUnread(n) { UNREAD = Math.max(0, n | 0); $('#menuDot').textContent = UNREAD > 99 ? '99+' : UNREAD; $('#menuDot').classList.toggle('hide', !UNREAD); buildMenu() }
+function setMTab(t) {
+  mTab = isAdmin() ? t : 'in';
+  $$('#mailTabs [data-mt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mt === mTab));
+  ['in', 'sent', 'welcome'].forEach(k => $('#mt-' + k).classList.toggle('hide', k !== mTab));
+  if (mTab === 'sent') loadSent(); else if (mTab === 'welcome') loadWelcome();
+}
+$('#mailTabs').onclick = e => { const b = e.target.closest('[data-mt]'); if (b) setMTab(b.dataset.mt) };
+async function loadMail() {
+  $('#mailTabs').classList.toggle('hide', !isAdmin()); setMTab(mTab);
+  try {
+    INBOX = await call('mailbox'); renderIn(); setUnread(INBOX.filter(n => !n.read).length);
+    if (openAfter) { const n = INBOX.find(x => x.id === openAfter); openAfter = null; if (n) openNote(n) }
+  } catch (e) { fail(e) }
+}
+function renderIn() {
+  $('#inList').innerHTML = INBOX.length ? INBOX.map(n => `<button class="note${n.read ? '' : ' unread'}" data-note="${n.id}"><span class="dot"></span><span style="overflow:hidden"><b>${n.pinned ? '<span class="tag pn" style="margin:0 6px 0 0">고정</span>' : ''}${esc(n.title)}</b><small>${esc(n.sender)} · ${esc(n.body.split('\n')[0])}</small></span><span class="when">${fmtT(n.created_at)}</span></button>`).join('')
+    : '<div class="empty"><b>받은 편지가 없어요</b>관리자가 공지를 보내면 여기에 와요.</div>';
+}
+$('#inList').onclick = e => { const b = e.target.closest('[data-note]'); if (b) openNote(INBOX.find(n => n.id == b.dataset.note)) };
+async function openNote(n) {
+  $('#nTitle').textContent = n.title; $('#nMeta').textContent = `${n.sender} · ${fmtD(n.created_at)}`; $('#nBody').textContent = n.body; $('#nPin').classList.toggle('hide', !n.pinned);
+  $('#noteOv').classList.remove('hide');
+  if (!n.read) { n.read = true; renderIn(); setUnread(UNREAD - 1); try { await call('read_notice', { p_id: n.id }) } catch (e) {} }
+}
+$('#nClose').onclick = () => $('#noteOv').classList.add('hide'); $('#noteOv').onclick = e => { if (e.target.id === 'noteOv') $('#noteOv').classList.add('hide') };
+
+async function loadSent() { try { [SENT] = await Promise.all([call('admin_notices'), MEMBERS.length ? null : loadMembers()]); renderSent() } catch (e) { fail(e) } }
+function renderSent() {
+  $('#sentList').innerHTML = SENT.length ? SENT.map(n => { const pct = n.recipients ? Math.round(n.reads / n.recipients * 100) : 0; return `<div class="sent">
+    <div><b>${n.pinned ? '<span class="tag pn" style="margin:0 6px 0 0">고정</span>' : ''}${esc(n.title)}</b><div class="muted">${esc(n.sender)} · ${fmtT(n.created_at)} · ${n.target === 'all' ? '전체' : num(n.recipients) + '명'}에게</div></div>
+    <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">읽음</span><b>${num(n.reads)} / ${num(n.recipients)}명</b></div>
+    <div class="rbar"><i style="width:${pct}%"></i></div>
+    <div class="acts"><button class="sec" data-rd="${n.id}">읽은 사람</button><button class="ghost" data-ed="${n.id}">수정</button><button class="ghost" data-pn="${n.id}">${n.pinned ? '고정 풀기' : '고정'}</button><button class="ghost danger" data-rm="${n.id}">삭제</button></div></div>` }).join('')
+    : '<div class="empty"><b>보낸 공지가 없어요</b>위의 ‘공지 쓰기’로 첫 공지를 보내 보세요.</div>';
+}
+$('#sentList').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const id = +(b.dataset.rd || b.dataset.ed || b.dataset.pn || b.dataset.rm); const n = SENT.find(x => x.id === id); if (!n) return;
+  if (b.dataset.rd) { try { const rs = await call('admin_notice_reads', { p_id: id }); const rd = rs.filter(r => r.read_at), un = rs.filter(r => !r.read_at);
+    $('#cTitle').textContent = `${n.title} · 읽음 ${rd.length}/${rs.length}`;
+    $('#cList').innerHTML = (rd.length ? '<b class="muted">읽은 사람</b>' + rd.map(r => `<div class="row"><div class="nm"><b>${esc(r.name)}</b></div><span class="muted">${fmtT(r.read_at)}</span></div>`).join('') : '') + (un.length ? '<b class="muted" style="margin-top:8px">아직 안 읽은 사람</b>' + un.map(r => `<div class="row"><div class="nm"><b>${esc(r.name)}</b></div></div>`).join('') : '');
+    $('#claimsOv').classList.remove('hide') } catch (err) { fail(err) } return }
+  if (b.dataset.ed) return openCompose(n);
+  if (b.dataset.pn) { try { await call('admin_pin_notice', { p_id: id, p_pinned: !n.pinned }); loadSent() } catch (err) { fail(err) } return }
+  if (b.dataset.rm) { if (await ask('공지 삭제', `‘${n.title}’ 공지를 지우면 모든 사람의 우편함에서 사라져요.`, '삭제')) { try { await call('admin_remove_notice', { p_id: id }); toast('삭제했어요'); loadSent() } catch (err) { fail(err) } } }
+};
+function setTarget(t) { cpTarget = t; $$('#composeOv [data-tg]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tg === t)); $('#cpPick').classList.toggle('hide', t !== 'some'); renderPick() }
+function renderPick() {
+  const q = $('#cpSearch').value.trim();
+  $('#cpList').innerHTML = MEMBERS.filter(m => !q || m.name.includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(m => `<label class="row" style="cursor:pointer"><input type="checkbox" class="ck" data-pk="${esc(m.id)}"${cpSel.has(m.id) ? ' checked' : ''}><div class="nm"><b>${esc(m.name)}</b>${m.role === 'admin' ? '<span class="tag ad">관리자</span>' : ''}</div></label>`).join('') || '<p class="muted">찾는 사람이 없어요.</p>';
+  $('#cpN').textContent = cpSel.size + '명 선택';
+}
+function openCompose(n) {
+  cpEdit = n ? n.id : null; cpSel.clear(); if (n && n.ids) n.ids.forEach(id => cpSel.add(id));
+  $('#cpT').textContent = n ? '공지 수정' : '공지 쓰기'; $('#cpSend').textContent = n ? '수정 저장' : '보내기';
+  $('#cpTitle').value = n ? n.title : ''; $('#cpBody').value = n ? n.body : ''; $('#cpPinned').checked = !!(n && n.pinned); $('#cpSearch').value = '';
+  setTarget(n ? n.target : 'all'); $('#composeOv').classList.remove('hide'); setTimeout(() => $('#cpTitle').focus(), 60);
+}
+$('#newNotice').onclick = () => openCompose(null);
+$$('#composeOv [data-tg]').forEach(b => b.onclick = () => setTarget(b.dataset.tg));
+$('#cpSearch').oninput = renderPick;
+$('#cpList').onchange = e => { const c = e.target.closest('[data-pk]'); if (!c) return; c.checked ? cpSel.add(c.dataset.pk) : cpSel.delete(c.dataset.pk); $('#cpN').textContent = cpSel.size + '명 선택' };
+$('#cpAll').onclick = () => { $$('#cpList [data-pk]').forEach(c => cpSel.add(c.dataset.pk)); renderPick() };
+$('#cpCancel').onclick = () => $('#composeOv').classList.add('hide');
+$('#cpSend').onclick = async () => {
+  const t = $('#cpTitle').value.trim(), b = $('#cpBody').value.trim();
+  if (!t) return toast('제목을 입력해 주세요'); if (!b) return toast('내용을 입력해 주세요'); if (cpTarget === 'some' && !cpSel.size) return toast('받는 사람을 골라 주세요');
+  $('#cpSend').disabled = true;
+  try { await call('admin_send_notice', { p_id: cpEdit, p_title: t, p_body: b, p_target: cpTarget, p_ids: cpTarget === 'some' ? [...cpSel] : null, p_pinned: $('#cpPinned').checked });
+    toast(cpEdit ? '수정했어요' : (cpTarget === 'all' ? '전체에게 보냈어요' : cpSel.size + '명에게 보냈어요')); $('#composeOv').classList.add('hide'); loadSent(); loadMail() }
+  catch (e) { fail(e) } finally { $('#cpSend').disabled = false }
+};
+async function loadWelcome() { try { const w = await call('admin_get_welcome'); $('#wTitle').value = w.title || ''; $('#wBody').value = w.body || ''; prevWelcome() } catch (e) { fail(e) } }
+function prevWelcome() { const r = v => v.split('{이름}').join('김하늘'); $('#wPrevT').textContent = r($('#wTitle').value); $('#wPrevB').textContent = r($('#wBody').value) }
+$('#wTitle').oninput = prevWelcome; $('#wBody').oninput = prevWelcome;
+$('#wForm').onsubmit = async e => { e.preventDefault(); try { await call('admin_set_welcome', { p_title: $('#wTitle').value.trim(), p_body: $('#wBody').value.trim() }); toast('환영 메시지를 저장했어요. 다음 가입자부터 적용돼요') } catch (err) { fail(err) } };
 
 // ===== 이름 수정 =====
 let renId = null;
@@ -393,7 +478,7 @@ async function checkVersion() {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
     const v = (await r.json()).v;
     if (v && v !== VER) {
-      const busy = !$('#giveOv').classList.contains('hide') || !$('#scanOv').classList.contains('hide') || !$('#renOv').classList.contains('hide') || document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+      const busy = !$('#giveOv').classList.contains('hide') || !$('#scanOv').classList.contains('hide') || !$('#renOv').classList.contains('hide') || !$('#composeOv').classList.contains('hide') || document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
       if (busy) return; // 입력 중이면 다음에
       location.replace(location.pathname + '?u=' + v + location.hash);
     }

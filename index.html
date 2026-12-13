@@ -77,6 +77,9 @@ label.f{display:grid;gap:6px;font-size:14px;font-weight:600}
 #homeBtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px}
 #homeBtn .coin{background:var(--pri);color:#fff;font-size:12px;width:26px;height:26px}
 #menuBtn{width:44px;padding:0;display:grid;place-content:center;gap:4px;margin-left:-10px}
+#menuBtn{position:relative}
+#menuDot{position:absolute;top:6px;right:4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--neg);color:#fff;font-size:11px;font-style:normal;font-weight:700;line-height:17px;text-align:center}
+.mbadge{display:inline-block;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--neg);color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;margin-left:6px;vertical-align:1px}
 #menuBtn span{display:block;width:20px;height:2px;background:var(--ink);border-radius:2px;transition:transform .2s,opacity .2s}
 #menuBtn[aria-expanded=true] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
 #menuBtn[aria-expanded=true] span:nth-child(2){opacity:0}
@@ -98,7 +101,7 @@ header{padding:20px 0 0}
 section.tab{padding:18px 0}
 </style>
 <div class="topbar" id="topbar"><div class="wrap tb">
-  <button id="menuBtn" aria-label="메뉴 열기" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+  <button id="menuBtn" aria-label="메뉴 열기" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span><i id="menuDot" class="hide"></i></button>
   <h1><button id="homeBtn" aria-label="홈으로"><span class="coin">T</span>아나블레포 달란트 은행</button></h1>
   <span id="meChip"></span>
 </div>
@@ -112,6 +115,12 @@ section.tab{padding:18px 0}
 .homeT{font-size:24px;margin-top:4px}
 .pendBar{width:100%;margin-top:12px;display:flex;justify-content:space-between;align-items:center;background:#fff4e5;color:#8a4b00;border:1px solid #f5d9b0;border-radius:12px;min-height:52px;padding:0 16px}
 .pendBar b{font-size:18px}
+.mailBar{width:100%;margin-top:12px;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid rgba(106,63,224,.3);border-radius:14px;min-height:64px;padding:10px 14px;box-shadow:0 6px 18px rgba(106,63,224,.08)}
+.mailBar .mi{width:40px;height:40px;border-radius:12px;background:var(--tint);color:var(--priInk);display:grid;place-items:center;font-size:20px;flex:none}
+.mailBar .mt{flex:1;display:grid;overflow:hidden}
+.mailBar .mt small{font-size:12px;color:var(--priInk);font-weight:700}
+.mailBar .mt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.mailBar .ar{color:var(--priInk);font-size:22px}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .stat{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .stat b{display:block;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -145,6 +154,7 @@ section.tab{padding:18px 0}
   </div>
   <button class="pendBar hide" id="pendBar"><span>가입 승인 대기 <b id="pendN">0</b>명</span><span>확인하기 ›</span></button>
   <div class="myBal" id="myBal"><div><small>내 달란트</small><b id="myBalN">0</b></div><span id="myName"></span></div>
+  <button class="mailBar hide" id="mailBar"><span class="mi">✉</span><span class="mt"><small>새 편지 <b id="mailN">0</b>통</small><b id="mailTitle"></b></span><span class="ar">›</span></button>
   <div class="evHead"><h3>진행 중인 이벤트</h3><button class="muted" id="evRefresh" style="min-height:36px;padding:0 8px">새로고침</button></div>
   <div class="evs" id="homeEvents"><div class="none">불러오는 중…</div></div>
   <button class="pri" id="scanBtn"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg>QR 찍고 달란트 받기</button>
@@ -289,6 +299,51 @@ h3.s{font-size:16px;margin:18px 0 10px}
   </details>
 </section>
 
+<!-- 우편함 -->
+<style>
+.mtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}
+.mtabs button{min-height:40px;color:var(--mute);font-size:14px;padding:0 6px}
+.mtabs button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(30,15,70,.08)}
+.note{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;text-align:left;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:64px}
+.note .dot{width:8px;height:8px;border-radius:50%;background:transparent}
+.note.unread .dot{background:var(--pri)}
+.note.unread b{font-weight:800}
+.note b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note small{color:var(--mute);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note .when{font-size:12px;color:var(--mute);white-space:nowrap}
+.tag.pn{background:#fff4e5;color:#a55a00}
+.sent{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff;display:grid;gap:8px}
+.sent .acts{display:flex;gap:6px;flex-wrap:wrap}
+.sent .acts button{min-height:38px;font-size:14px}
+.rbar{height:6px;border-radius:99px;background:var(--soft);overflow:hidden}
+.rbar i{display:block;height:100%;background:var(--pri)}
+textarea{min-height:140px;line-height:1.55;resize:vertical}
+.preview{border:1px dashed var(--line);border-radius:12px;padding:14px;background:var(--soft)}
+.preview b{display:block;margin-bottom:6px}
+.preview p{margin:0;white-space:pre-wrap;font-size:15px}
+</style>
+<section class="tab hide" id="t-mail">
+  <div class="mtabs hide" id="mailTabs" role="group" aria-label="우편함 종류">
+    <button data-mt="in" aria-pressed="true">받은 편지</button>
+    <button data-mt="sent" aria-pressed="false">보낸 공지</button>
+    <button data-mt="welcome" aria-pressed="false">환영 메시지</button>
+  </div>
+  <div id="mt-in"><div class="list" id="inList"></div></div>
+  <div id="mt-sent" class="hide">
+    <button class="pri" id="newNotice" style="width:100%;min-height:50px;margin-bottom:12px">+ 공지 쓰기</button>
+    <div class="list" id="sentList"></div>
+  </div>
+  <div id="mt-welcome" class="hide">
+    <form class="in" id="wForm" style="display:grid;gap:10px">
+      <p class="muted" style="margin:0">회원가입하면 이 메시지가 그 사람 우편함에 바로 들어가요. <b>{이름}</b>이라고 쓰면 가입한 사람 이름으로 바뀌어요.</p>
+      <input id="wTitle" maxlength="60" placeholder="제목" required>
+      <textarea id="wBody" maxlength="2000" placeholder="내용" required></textarea>
+      <div class="preview"><span class="muted">미리보기 (예: 김하늘)</span><b id="wPrevT" style="margin-top:6px"></b><p id="wPrevB"></p></div>
+      <button class="pri" style="min-height:50px">저장</button>
+    </form>
+  </div>
+</section>
+
 </main>
 
 <div id="bulkBar" class="hide">
@@ -404,6 +459,33 @@ h3.s{font-size:16px;margin:18px 0 10px}
   </div>
 </div>
 
+<div class="ov hide" id="noteOv">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+    <div><span class="tag pn hide" id="nPin" style="margin:0 0 6px;display:inline-block">고정 공지</span><h2 id="nTitle"></h2><div class="muted" id="nMeta" style="margin-top:4px"></div></div>
+    <p id="nBody" style="margin:0;white-space:pre-wrap;line-height:1.65;border-top:1px solid var(--line);padding-top:14px"></p>
+    <button class="ghost" id="nClose">닫기</button>
+  </div>
+</div>
+
+<div class="ov hide" id="composeOv">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cpT">
+    <h2 id="cpT">공지 쓰기</h2>
+    <input id="cpTitle" maxlength="60" placeholder="제목">
+    <textarea id="cpBody" maxlength="2000" placeholder="내용"></textarea>
+    <div class="mtabs" style="grid-template-columns:1fr 1fr;margin:0" role="group" aria-label="받는 사람">
+      <button type="button" data-tg="all" aria-pressed="true">전체에게</button>
+      <button type="button" data-tg="some" aria-pressed="false">골라서 보내기</button>
+    </div>
+    <div id="cpPick" class="hide" style="display:grid;gap:8px">
+      <input id="cpSearch" type="search" placeholder="이름 검색">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="muted" id="cpN">0명 선택</span><button type="button" class="muted" id="cpAll" style="min-height:34px">전체 선택</button></div>
+      <div class="list" id="cpList" style="max-height:240px;overflow:auto"></div>
+    </div>
+    <label class="muted" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cpPinned" class="ck"> 우편함 맨 위에 고정</label>
+    <div class="two"><button class="ghost" id="cpCancel">취소</button><button class="pri" id="cpSend">보내기</button></div>
+  </div>
+</div>
+
 <div class="ov hide" id="claimsOv">
   <div class="sheet"><h2 id="cTitle"></h2><div class="list" id="cList"></div><button class="ghost" id="cClose">닫기</button></div>
 </div>
@@ -412,6 +494,6 @@ h3.s{font-size:16px;margin:18px 0 10px}
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
-<script src="app.js?v=20261213173006" defer></script>
+<script src="app.js?v=20261213180508" defer></script>
 </body>
 </html>
