@@ -1,6 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
+const VER = '20261213173006';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -386,6 +387,21 @@ async function claim(code) {
 }
 $('#resOk').onclick = () => $('#resOv').classList.add('hide');
 
+// ===== 새 버전 자동 확인 =====
+async function checkVersion() {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const v = (await r.json()).v;
+    if (v && v !== VER) {
+      const busy = !$('#giveOv').classList.contains('hide') || !$('#scanOv').classList.contains('hide') || !$('#renOv').classList.contains('hide') || document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+      if (busy) return; // 입력 중이면 다음에
+      location.replace(location.pathname + '?u=' + v + location.hash);
+    }
+  } catch (e) {}
+}
+setInterval(() => { if (!document.hidden) checkVersion() }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion() });
+
 // ===== 시작 =====
 function enterApp(msg) {
   $('#auth').classList.add('hide'); $('#app').classList.remove('hide');
@@ -393,8 +409,10 @@ function enterApp(msg) {
   const p = ls.get(PEND); if (p) { ls.set(PEND, null); setTimeout(() => claim(p), 300) }
 }
 (async function init() {
-  const ev = new URLSearchParams(location.search).get('ev');
-  if (ev) { ls.set(PEND, ev); history.replaceState(null, '', location.pathname + location.hash) }
+  const qs = new URLSearchParams(location.search), ev = qs.get('ev');
+  if (ev) ls.set(PEND, ev);
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  checkVersion();
   if (!token) { showAuth(); if (ev) $('#aErr').textContent = '로그인하면 이벤트 달란트를 바로 받아요'; return }
   try { const h = await call('home'); ME = h.me; enterApp() } catch (e) { if (token) { toast(e.message); } showAuth() }
 })();
