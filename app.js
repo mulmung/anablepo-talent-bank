@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261213180508';
+const VER = '20261213180756';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -146,7 +146,7 @@ function renderMe() {
 $('#pendBar').onclick = () => nav('people');
 $('#mailBar').onclick = () => { openAfter = +$('#mailBar').dataset.id; mTab = 'in'; nav('mail') };
 $('#evRefresh').onclick = () => { loadHome(); toast('새로고침했어요') };
-setInterval(() => { if (token && tab === 'home' && !document.hidden && $('#scanOv').classList.contains('hide')) loadHome() }, 20000);
+
 document.addEventListener('visibilitychange', () => { if (!document.hidden && token && tab === 'home') loadHome() });
 
 // ===== 명단 =====
@@ -472,6 +472,31 @@ async function claim(code) {
 }
 $('#resOk').onclick = () => $('#resOv').classList.add('hide');
 
+// ===== 실시간 업데이트 =====
+// 서버에서 무언가 바뀌면 "바뀌었어요" 신호만 받고, 내용은 로그인 확인을 거쳐 다시 불러와요.
+const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhZXh3c29wZmVsa2x3eGNmbnJ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxMzM2OTYsImV4cCI6MjExMjcwOTY5Nn0.LXJUUPkoKJOnR4IS1coYH_mmRul11_eIBFuXi27sgcQ';
+let rtLive = false, rtTimer = null, rtTables = new Set();
+function refreshNow() {
+  const ts = rtTables; rtTables = new Set();
+  if (!token || !ME) return;
+  loadHome(); // 홈 숫자, 내 달란트, 안 읽은 편지 수
+  if (tab === 'home') return;
+  if (tab === 'mail') { call('mailbox').then(r => { INBOX = r; renderIn(); setUnread(INBOX.filter(n => !n.read).length) }).catch(() => {}); if (mTab === 'sent') loadSent(); return }
+  if (tab === 'fest') { loadMembers(); if (ts.has('items')) loadItems(); return }
+  load(tab);
+}
+function onChange(t) { rtTables.add(t || ''); clearTimeout(rtTimer); rtTimer = setTimeout(refreshNow, 500) }
+function startRealtime() {
+  if (!window.supabase || !window.supabase.createClient) { setTimeout(startRealtime, 1500); return }
+  try {
+    const sb = window.supabase.createClient(SB_URL, SB_ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+    sb.channel('talent').on('postgres_changes', { event: '*', schema: 'public', table: 'pulse' }, m => onChange(m && m.new && m.new.t))
+      .subscribe(st => { const was = rtLive; rtLive = st === 'SUBSCRIBED'; if (rtLive && !was) onChange('') });
+  } catch (e) { rtLive = false }
+}
+// 실시간 연결이 끊겼을 때를 위한 예비 새로고침 (30초)
+setInterval(() => { if (!rtLive && token && !document.hidden) refreshNow() }, 30000);
+
 // ===== 새 버전 자동 확인 =====
 async function checkVersion() {
   try {
@@ -488,7 +513,9 @@ setInterval(() => { if (!document.hidden) checkVersion() }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion() });
 
 // ===== 시작 =====
+let rtStarted = false;
 function enterApp(msg) {
+  if (!rtStarted) { rtStarted = true; startRealtime() }
   $('#auth').classList.add('hide'); $('#app').classList.remove('hide');
   renderMe(); buildMenu(); show(location.hash.slice(1)); if (msg) toast(msg);
   const p = ls.get(PEND); if (p) { ls.set(PEND, null); setTimeout(() => claim(p), 300) }
