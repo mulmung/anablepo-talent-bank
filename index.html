@@ -185,15 +185,6 @@ details.box .in{display:grid;gap:8px;padding-bottom:14px}
     <button class="ghost" id="selBtn">여러 명 선택</button>
   </div>
   <div class="list" id="pList"></div>
-  <details class="box" id="addBox">
-    <summary>+ 사람 추가</summary>
-    <form class="in" id="addOne">
-      <input id="nName" placeholder="이름" required maxlength="20">
-      <input id="nPin" class="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="숫자 4자리 (선택)">
-      <p class="muted" style="margin:0">번호를 넣어 두면 그 사람이 이름과 번호로 바로 로그인할 수 있어요. 비워 두면 로그인은 못 하고 달란트만 관리돼요.</p>
-      <button class="pri">추가</button>
-    </form>
-  </details>
   <details class="box">
     <summary>잔액 목록 복사</summary>
     <div class="in"><p class="muted" style="margin:0">이름·달란트를 표 형식으로 복사해 엑셀이나 카톡에 붙여 넣을 수 있어요.</p><button class="ghost" id="copyBtn">복사하기</button></div>

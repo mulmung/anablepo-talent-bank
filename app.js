@@ -57,7 +57,7 @@ function setAMode(m) {
   $('#aErr').textContent = '';
 }
 $$('.seg button').forEach(b => b.onclick = () => setAMode(b.dataset.m));
-['#aPin', '#aPin2', '#nPin', '#ePin', '#renPin'].forEach(s => $(s).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4) }));
+['#aPin', '#aPin2', '#ePin', '#renPin'].forEach(s => $(s).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4) }));
 $('#aForm').onsubmit = async e => {
   e.preventDefault();
   const name = $('#aName').value.trim(), pin = $('#aPin').value;
@@ -83,7 +83,7 @@ const TITLES = { people: '명단', fest: '달란트 잔치', logs: '기록', eve
 const ADMIN_ONLY = ['people', 'fest', 'events', 'admins'];
 function buildMenu() {
   const items = isAdmin()
-    ? [['people', '명단', '사람 추가 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
+    ? [['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
     : [['logs', '내 기록', '내가 받고 쓴 달란트']];
   $('#menuList').innerHTML = items.map(([t, a, b]) => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}>${a}<small>${b}</small></button>`).join('') + '<hr><button data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
 }
@@ -159,7 +159,7 @@ $('#reqList').onclick = async e => {
 function renderPeople() {
   const q = $('#pSearch').value.trim(), so = $('#pSort').value;
   const ps = MEMBERS.filter(p => !q || p.name.includes(q)).sort(so === 'name' ? (a, b) => a.name.localeCompare(b.name, 'ko') : (a, b) => b.balance - a.balance || a.name.localeCompare(b.name, 'ko'));
-  if (!MEMBERS.length) { $('#pList').innerHTML = '<div class="empty"><b>아직 명단이 비어 있어요</b>가입 신청을 승인하거나 아래 “사람 추가”로 등록해 보세요.</div>'; return }
+  if (!MEMBERS.length) { $('#pList').innerHTML = '<div class="empty"><b>아직 명단이 비어 있어요</b>회원가입 신청이 오면 위에서 승인해 주세요.</div>'; return }
   if (!ps.length) { $('#pList').innerHTML = '<p class="muted">찾는 사람이 없어요.</p>'; return }
   $('#pList').innerHTML = ps.map(p => `<div class="row">
     ${selMode ? `<input type="checkbox" class="ck" data-ck="${esc(p.id)}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택">` : ''}
@@ -180,11 +180,6 @@ $('#selBtn').onclick = () => { if (selMode) return exitSel(); selMode = true; $(
 $('#bulkCancel').onclick = exitSel;
 $('#bulkAll').onclick = () => { $$('[data-ck]').forEach(c => sel.add(c.dataset.ck)); renderPeople() };
 $('#bulkGive').onclick = () => { if (!sel.size) return toast('사람을 선택해 주세요'); openGive([...sel]) };
-$('#addOne').onsubmit = async e => {
-  e.preventDefault(); const n = $('#nName').value.trim(), pin = $('#nPin').value;
-  if (pin && !/^\d{4}$/.test(pin)) return toast('번호는 숫자 4자리예요');
-  try { await call('admin_add_member', { p_name: n, p_pin: pin || null }); $('#nName').value = $('#nPin').value = ''; $('#nName').focus(); toast(n + ' 추가됨'); loadMembers() } catch (err) { fail(err) }
-};
 $('#copyBtn').onclick = async () => {
   const txt = '이름\t달란트\n' + [...MEMBERS].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(p => p.name + '\t' + p.balance).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('복사했어요') } catch (e) { toast('복사가 막혀 있어요') }
