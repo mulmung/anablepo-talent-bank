@@ -159,7 +159,8 @@ section.tab{padding:18px 0}
 .tag.np{background:#fff4e5;color:#a55a00}
 .bal{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;display:flex;align-items:center;gap:6px;min-width:64px;justify-content:flex-end}
 .bal .coin{font-size:.55em}
-.q{background:var(--tint);color:var(--priInk);padding:0 14px;min-width:56px}.q:hover{background:var(--pri);color:#fff}
+.q{background:var(--tint);color:var(--priInk);padding:0 14px;min-width:56px}
+.ed{border:1px solid var(--line);background:#fff;padding:0 12px;color:var(--mute)}.q:hover{background:var(--pri);color:#fff}
 .ck{width:24px;height:24px;min-height:0;accent-color:var(--pri)}
 .empty{text-align:center;padding:40px 16px;color:var(--mute);border:1px dashed var(--line);border-radius:14px;background:var(--soft)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
@@ -388,6 +389,17 @@ h3.s{font-size:16px;margin:18px 0 10px}
     </div>
     <div class="two noprint"><button class="ghost" id="pClose">닫기</button><button class="pri" id="pPrint">인쇄하기</button></div>
     <button class="ghost noprint" id="pCopy">QR 링크 복사</button>
+  </div>
+</div>
+
+<div class="ov hide" id="renOv">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="renT">
+    <h2 id="renT">이름 수정</h2>
+    <p class="muted" style="margin:0" id="renSub"></p>
+    <input id="renName" maxlength="20" placeholder="새 이름">
+    <input id="renPin" class="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="새 번호 4자리 (바꿀 때만)">
+    <p class="muted" style="margin:0">이름을 바꾸면 그 사람은 다음부터 <b>새 이름</b>과 원래 번호로 로그인해요.</p>
+    <div class="two"><button class="ghost" id="renNo">취소</button><button class="pri" id="renOk">저장</button></div>
   </div>
 </div>
 

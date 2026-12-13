@@ -57,7 +57,7 @@ function setAMode(m) {
   $('#aErr').textContent = '';
 }
 $$('.seg button').forEach(b => b.onclick = () => setAMode(b.dataset.m));
-['#aPin', '#aPin2', '#nPin', '#ePin'].forEach(s => $(s).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4) }));
+['#aPin', '#aPin2', '#nPin', '#ePin', '#renPin'].forEach(s => $(s).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4) }));
 $('#aForm').onsubmit = async e => {
   e.preventDefault();
   const name = $('#aName').value.trim(), pin = $('#aPin').value;
@@ -104,7 +104,7 @@ $('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) re
 $('#homeBtn').onclick = goHome; $('#backBtn').onclick = goHome;
 document.addEventListener('click', e => { if (!$('#menu').classList.contains('hide') && !e.target.closest('#topbar')) menuOpen(false) });
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (!TITLES[t]) fromHome = false; show(t) });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); stopScan(); $('#posterOv').classList.add('hide') } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
 
 function load(t) {
   if (t === 'home') return loadHome();
@@ -151,12 +151,13 @@ function renderPeople() {
     ${selMode ? `<input type="checkbox" class="ck" data-ck="${esc(p.id)}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택">` : ''}
     <div class="nm" data-open="${esc(p.id)}"><b>${esc(p.name)}</b>${p.role === 'admin' ? '<span class="tag ad">관리자</span>' : ''}${p.has_pin ? '' : '<span class="tag np">번호 없음</span>'}</div>
     <div class="bal"><span class="coin">T</span>${num(p.balance)}</div>
-    ${selMode ? '' : `<button class="q" data-q="${esc(p.id)}">지급</button>`}</div>`).join('');
+    ${selMode ? '' : `<button class="ed" data-ren="${esc(p.id)}" aria-label="${esc(p.name)} 이름 수정">수정</button><button class="q" data-q="${esc(p.id)}">지급</button>`}</div>`).join('');
   $('#bulkN').textContent = sel.size + '명 선택';
 }
 $('#pSearch').oninput = renderPeople; $('#pSort').onchange = renderPeople;
 $('#pList').onclick = e => {
   const ck = e.target.closest('[data-ck]'); if (ck) { ck.checked ? sel.add(ck.dataset.ck) : sel.delete(ck.dataset.ck); $('#bulkN').textContent = sel.size + '명 선택'; return }
+  const rn = e.target.closest('[data-ren]'); if (rn) return openRename(rn.dataset.ren);
   const q = e.target.closest('[data-q]'); if (q) return openGive([q.dataset.q]);
   const o = e.target.closest('[data-open]'); if (o) { if (selMode) { const id = o.dataset.open; sel.has(id) ? sel.delete(id) : sel.add(id); renderPeople() } else openGive([o.dataset.open]) }
 };
@@ -211,6 +212,30 @@ $('#eSave').onclick = async () => {
 $('#eDel').onclick = async () => {
   const p = byId(gTargets[0]); closeGive();
   if (await ask(p.name + ' 삭제', '명단에서 지우고 로그인도 막아요. 지금까지의 기록은 남아요.', '삭제')) { try { await call('admin_remove_member', { p_id: p.id }); toast('삭제했어요'); loadMembers() } catch (e) { fail(e) } }
+};
+
+// ===== 이름 수정 =====
+let renId = null;
+function openRename(id) {
+  const m = byId(id); if (!m) return; renId = id;
+  $('#renSub').textContent = `지금 이름: ${m.name}${m.role === 'admin' ? ' · 관리자' : ''}${m.id === ME.id ? ' (나)' : ''}`;
+  $('#renName').value = m.name; $('#renPin').value = '';
+  $('#renOv').classList.remove('hide'); setTimeout(() => { $('#renName').focus(); $('#renName').select() }, 60);
+}
+const closeRename = () => $('#renOv').classList.add('hide');
+$('#renNo').onclick = closeRename; $('#renOv').onclick = e => { if (e.target.id === 'renOv') closeRename() };
+$('#renName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#renOk').click() } };
+$('#renOk').onclick = async () => {
+  const m = byId(renId), n = $('#renName').value.trim(), pin = $('#renPin').value;
+  if (!n) return toast('이름을 입력해 주세요'); if (pin && !/^\d{4}$/.test(pin)) return toast('번호는 숫자 4자리예요');
+  if (n === m.name && !pin) return closeRename();
+  $('#renOk').disabled = true;
+  try {
+    await call('admin_update_member', { p_id: m.id, p_name: n, p_pin: pin || null, p_role: m.role });
+    toast(`${m.name} → ${n} 저장했어요`); closeRename();
+    if (m.id === ME.id) { ME.name = n; renderMe() }
+    loadMembers();
+  } catch (e) { fail(e) } finally { $('#renOk').disabled = false }
 };
 
 // ===== 잔치 =====
@@ -299,12 +324,12 @@ $('#pCopy').onclick = async () => { try { await navigator.clipboard.writeText(qr
 // ===== 관리자 =====
 function renderAdmins() {
   const ad = MEMBERS.filter(m => m.role === 'admin'), others = MEMBERS.filter(m => m.role !== 'admin');
-  $('#adList').innerHTML = ad.map(a => `<div class="row"><div class="nm"><b>${esc(a.name)}</b>${a.id === ME.id ? '<span class="tag ad">나</span>' : ''}</div>${a.id === ME.id ? '' : `<button class="ghost danger" data-unad="${esc(a.id)}">관리자 해제</button>`}</div>`).join('');
+  $('#adList').innerHTML = ad.map(a => `<div class="row"><div class="nm"><b>${esc(a.name)}</b>${a.id === ME.id ? '<span class="tag ad">나</span>' : ''}</div><button class="ed" data-ren="${esc(a.id)}">이름 수정</button>${a.id === ME.id ? '' : `<button class="ghost danger" data-unad="${esc(a.id)}">해제</button>`}</div>`).join('');
   $('#adPick').innerHTML = others.length ? '<option value="">사람 선택</option>' + others.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('') : '<option value="">지정할 수 있는 사람이 없어요</option>';
 }
 async function setRole(id, role) { const m = byId(id); try { await call('admin_update_member', { p_id: id, p_name: m.name, p_pin: null, p_role: role }); toast(role === 'admin' ? m.name + ' 관리자 지정' : m.name + ' 관리자 해제'); loadMembers() } catch (e) { fail(e) } }
 $('#adAdd').onclick = () => { const id = $('#adPick').value; if (!id) return toast('사람을 선택해 주세요'); setRole(id, 'admin') };
-$('#adList').onclick = async e => { const b = e.target.closest('[data-unad]'); if (!b) return; const m = byId(b.dataset.unad); if (await ask('관리자 해제', `${m.name}님을 일반 회원으로 바꿀까요?`, '해제')) setRole(m.id, 'member') };
+$('#adList').onclick = async e => { const rn = e.target.closest('[data-ren]'); if (rn) return openRename(rn.dataset.ren); const b = e.target.closest('[data-unad]'); if (!b) return; const m = byId(b.dataset.unad); if (await ask('관리자 해제', `${m.name}님을 일반 회원으로 바꿀까요?`, '해제')) setRole(m.id, 'member') };
 
 // ===== QR 스캔 / 받기 =====
 let stream = null, scanning = false, detector = null;
