@@ -1,0 +1,367 @@
+'use strict';
+(() => {
+// ===== 설정 =====
+const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
+const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
+const TK = 'atb_token', PEND = 'atb_pending_ev';
+
+// ===== 도우미 =====
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = n => Number(n || 0).toLocaleString('ko-KR');
+const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch (e) {} } };
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hide'), 2600) }
+function ask(title, msg, yes = '확인') {
+  return new Promise(r => {
+    $('#askT').textContent = title; $('#askM').textContent = msg; $('#askYes').textContent = yes; $('#askOv').classList.remove('hide');
+    const done = v => { $('#askOv').classList.add('hide'); $('#askYes').onclick = $('#askNo').onclick = null; r(v) };
+    $('#askYes').onclick = () => done(true); $('#askNo').onclick = () => done(false);
+  });
+}
+const fmtT = t => { const d = new Date(t), n = new Date(); const hm = d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }); return d.toDateString() === n.toDateString() ? '오늘 ' + hm : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm };
+const fmtD = t => { const d = new Date(t); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) };
+const toLocalInput = t => { if (!t) return ''; const d = new Date(t); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}` };
+const period = e => e.starts_at || e.ends_at ? `${e.starts_at ? fmtD(e.starts_at) : '지금'} ~ ${e.ends_at ? fmtD(e.ends_at) : '계속'}` : '기간 제한 없음';
+
+// ===== 서버 =====
+let token = ls.get(TK);
+async function rpc(fn, args = {}) {
+  let r;
+  try {
+    r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  } catch (e) { throw new Error('인터넷 연결을 확인해 주세요') }
+  const txt = await r.text(); let d = null; try { d = txt ? JSON.parse(txt) : null } catch (e) {}
+  if (!r.ok) {
+    if (d && d.hint === 'AUTH') { signOutLocal(); throw new Error('다시 로그인해 주세요') }
+    throw new Error((d && d.message) || '서버 오류가 났어요');
+  }
+  return d;
+}
+const call = (fn, args = {}) => rpc(fn, { p_token: token, ...args });
+
+// ===== 상태 =====
+let ME = null, MEMBERS = [], LOGS = [], ITEMS = [], EVENTS = [];
+let tab = 'home', fromHome = false, selMode = false, fPid = null, gTargets = [], editEv = null;
+const sel = new Set();
+const isAdmin = () => ME && ME.role === 'admin';
+
+// ===== 로그인 / 가입 =====
+let aMode = 'login';
+function setAMode(m) {
+  aMode = m; $$('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  $('#aPin2Wrap').classList.toggle('hide', m !== 'signup'); $('#aPin2').required = m === 'signup';
+  $('#aBtn').textContent = m === 'signup' ? '가입하기' : '로그인';
+  $('#aHint').textContent = m === 'signup' ? '이름과 숫자 4자리를 꼭 기억해 주세요. 다음에 로그인할 때 써요.' : '처음이면 위에서 ‘회원가입’을 눌러 주세요.';
+  $('#aErr').textContent = '';
+}
+$$('.seg button').forEach(b => b.onclick = () => setAMode(b.dataset.m));
+['#aPin', '#aPin2', '#nPin', '#ePin'].forEach(s => $(s).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4) }));
+$('#aForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('#aName').value.trim(), pin = $('#aPin').value;
+  if (!name) return $('#aErr').textContent = '이름을 입력해 주세요';
+  if (!/^\d{4}$/.test(pin)) return $('#aErr').textContent = '숫자 4자리를 입력해 주세요';
+  if (aMode === 'signup' && pin !== $('#aPin2').value) return $('#aErr').textContent = '두 번 입력한 번호가 달라요';
+  $('#aBtn').disabled = true; $('#aErr').textContent = '';
+  try {
+    const r = await rpc(aMode === 'signup' ? 'signup' : 'login', { p_name: name, p_pin: pin });
+    token = r.token; ls.set(TK, token); ME = r.me;
+    $('#aPin').value = $('#aPin2').value = '';
+    enterApp(aMode === 'signup' ? `${ME.name}님, 가입을 환영해요!` + (ME.role === 'admin' ? ' (첫 관리자)' : '') : `${ME.name}님, 반가워요`);
+  } catch (err) { $('#aErr').textContent = err.message }
+  finally { $('#aBtn').disabled = false }
+};
+function signOutLocal() { token = null; ls.set(TK, null); ME = null; showAuth() }
+async function signOut() { if (!await ask('로그아웃', '이 기기에서 로그아웃할까요?', '로그아웃')) return; try { await call('logout') } catch (e) {} signOutLocal() }
+function showAuth() { $('#app').classList.add('hide'); $('#auth').classList.remove('hide'); menuOpen(false); stopScan() }
+
+// ===== 메뉴 / 화면 이동 =====
+const TITLES = { people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
+const ADMIN_ONLY = ['people', 'fest', 'events', 'admins'];
+function buildMenu() {
+  const items = isAdmin()
+    ? [['people', '명단', '사람 추가 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
+    : [['logs', '내 기록', '내가 받고 쓴 달란트']];
+  $('#menuList').innerHTML = items.map(([t, a, b]) => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}>${a}<small>${b}</small></button>`).join('') + '<hr><button data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
+}
+const menuOpen = o => { $('#menu').classList.toggle('hide', !o); $('#menuBtn').setAttribute('aria-expanded', o); $('#menuBtn').setAttribute('aria-label', o ? '메뉴 닫기' : '메뉴 열기') };
+function show(t) {
+  if (!TITLES[t] || (!isAdmin() && ADMIN_ONLY.includes(t))) t = 'home';
+  tab = t;
+  $$('#menu [data-t]').forEach(x => x.dataset.t === t ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
+  $$('section.tab').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
+  $('#secHead').classList.toggle('hide', t === 'home');
+  if (TITLES[t]) $('#secTitle').textContent = t === 'logs' && !isAdmin() ? '내 기록' : TITLES[t];
+  menuOpen(false); if (t !== 'people' && selMode) exitSel(); window.scrollTo(0, 0);
+  load(t);
+}
+function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
+function goHome() { menuOpen(false); if (tab === 'home') return; if (fromHome) { fromHome = false; history.back() } else location.replace('#') }
+$('#menuBtn').onclick = e => { e.stopPropagation(); menuOpen($('#menu').classList.contains('hide')) };
+$('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.out) { menuOpen(false); signOut() } else nav(b.dataset.t) };
+$('#homeBtn').onclick = goHome; $('#backBtn').onclick = goHome;
+document.addEventListener('click', e => { if (!$('#menu').classList.contains('hide') && !e.target.closest('#topbar')) menuOpen(false) });
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (!TITLES[t]) fromHome = false; show(t) });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); stopScan(); $('#posterOv').classList.add('hide') } });
+
+function load(t) {
+  if (t === 'home') return loadHome();
+  if (t === 'people') return loadMembers();
+  if (t === 'fest') return Promise.all([loadMembers(), loadItems()]);
+  if (t === 'logs') return loadLogs();
+  if (t === 'events') return loadEvents();
+  if (t === 'admins') return loadMembers();
+}
+const fail = e => toast(e.message || '문제가 생겼어요');
+
+// ===== 홈 =====
+async function loadHome() {
+  try {
+    const h = await call('home'); ME = h.me; renderMe();
+    $('#adminStats').classList.toggle('hide', !h.stats);
+    if (h.stats) { $('#stN').textContent = num(h.stats.n); $('#stT').textContent = num(h.stats.total); $('#stD').textContent = num(h.stats.given); $('#stU').textContent = num(h.stats.used) }
+    const ev = h.events || [];
+    $('#homeEvents').innerHTML = ev.length ? ev.map(e => `<div class="ev${e.claimed ? ' done' : ''}">
+      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></div>
+      <div class="t"><b>${esc(e.title)}</b><small>${esc(e.ends_at ? fmtD(e.ends_at) + '까지' : '기간 제한 없음')}</small></div>
+      <div class="rw">${e.claimed ? '받음 ✓' : '+' + num(e.reward)}</div></div>`).join('')
+      : '<div class="none"><b>지금 진행 중인 이벤트가 없어요</b>새 이벤트가 열리면 여기에 보여요.</div>';
+  } catch (e) { fail(e) }
+}
+function renderMe() {
+  if (!ME) return;
+  $('#meChip').innerHTML = `${esc(ME.name)} · <b>${num(ME.balance)}</b>`;
+  $('#myBalN').textContent = num(ME.balance); $('#myName').textContent = ME.name + (isAdmin() ? ' · 관리자' : '');
+  $('#homeT').textContent = isAdmin() ? '달란트 현황' : `${ME.name}님의 달란트`;
+}
+$('#evRefresh').onclick = () => { loadHome(); toast('새로고침했어요') };
+setInterval(() => { if (token && tab === 'home' && !document.hidden && $('#scanOv').classList.contains('hide')) loadHome() }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && tab === 'home') loadHome() });
+
+// ===== 명단 =====
+async function loadMembers() { try { MEMBERS = await call('admin_members'); renderPeople(); renderFest(); renderAdmins() } catch (e) { fail(e) } }
+function renderPeople() {
+  const q = $('#pSearch').value.trim(), so = $('#pSort').value;
+  const ps = MEMBERS.filter(p => !q || p.name.includes(q)).sort(so === 'name' ? (a, b) => a.name.localeCompare(b.name, 'ko') : (a, b) => b.balance - a.balance || a.name.localeCompare(b.name, 'ko'));
+  if (!MEMBERS.length) { $('#pList').innerHTML = '<div class="empty"><b>아직 명단이 비어 있어요</b>회원가입하거나 아래 “사람 추가”로 등록해 보세요.</div>'; return }
+  if (!ps.length) { $('#pList').innerHTML = '<p class="muted">찾는 사람이 없어요.</p>'; return }
+  $('#pList').innerHTML = ps.map(p => `<div class="row">
+    ${selMode ? `<input type="checkbox" class="ck" data-ck="${esc(p.id)}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택">` : ''}
+    <div class="nm" data-open="${esc(p.id)}"><b>${esc(p.name)}</b>${p.role === 'admin' ? '<span class="tag ad">관리자</span>' : ''}${p.has_pin ? '' : '<span class="tag np">번호 없음</span>'}</div>
+    <div class="bal"><span class="coin">T</span>${num(p.balance)}</div>
+    ${selMode ? '' : `<button class="q" data-q="${esc(p.id)}">지급</button>`}</div>`).join('');
+  $('#bulkN').textContent = sel.size + '명 선택';
+}
+$('#pSearch').oninput = renderPeople; $('#pSort').onchange = renderPeople;
+$('#pList').onclick = e => {
+  const ck = e.target.closest('[data-ck]'); if (ck) { ck.checked ? sel.add(ck.dataset.ck) : sel.delete(ck.dataset.ck); $('#bulkN').textContent = sel.size + '명 선택'; return }
+  const q = e.target.closest('[data-q]'); if (q) return openGive([q.dataset.q]);
+  const o = e.target.closest('[data-open]'); if (o) { if (selMode) { const id = o.dataset.open; sel.has(id) ? sel.delete(id) : sel.add(id); renderPeople() } else openGive([o.dataset.open]) }
+};
+function exitSel() { selMode = false; sel.clear(); $('#bulkBar').classList.add('hide'); $('#selBtn').textContent = '여러 명 선택'; renderPeople() }
+$('#selBtn').onclick = () => { if (selMode) return exitSel(); selMode = true; $('#bulkBar').classList.remove('hide'); $('#selBtn').textContent = '선택 끝내기'; renderPeople() };
+$('#bulkCancel').onclick = exitSel;
+$('#bulkAll').onclick = () => { $$('[data-ck]').forEach(c => sel.add(c.dataset.ck)); renderPeople() };
+$('#bulkGive').onclick = () => { if (!sel.size) return toast('사람을 선택해 주세요'); openGive([...sel]) };
+$('#addOne').onsubmit = async e => {
+  e.preventDefault(); const n = $('#nName').value.trim(), pin = $('#nPin').value;
+  if (pin && !/^\d{4}$/.test(pin)) return toast('번호는 숫자 4자리예요');
+  try { await call('admin_add_member', { p_name: n, p_pin: pin || null }); $('#nName').value = $('#nPin').value = ''; $('#nName').focus(); toast(n + ' 추가됨'); loadMembers() } catch (err) { fail(err) }
+};
+$('#copyBtn').onclick = async () => {
+  const txt = '이름\t달란트\n' + [...MEMBERS].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(p => p.name + '\t' + p.balance).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('복사했어요') } catch (e) { toast('복사가 막혀 있어요') }
+};
+
+// ===== 지급 시트 =====
+const REASONS = ['출석', '예배 태도', '성경 암송', '친구 전도', '헌금', '말씀 노트', '생일'];
+$('#gReasons').innerHTML = REASONS.map(r => `<button class="chip" data-r="${r}">${r}</button>`).join('');
+$('#gReasons').onclick = e => { const b = e.target.closest('[data-r]'); if (b) $('#gReason').value = b.dataset.r };
+const byId = id => MEMBERS.find(m => m.id === id);
+function openGive(ids) {
+  gTargets = ids.filter(byId); if (!gTargets.length) return;
+  const one = gTargets.length === 1, p = byId(gTargets[0]);
+  $('#gTitle').textContent = one ? p.name : gTargets.length + '명에게';
+  $('#gSub').textContent = one ? (p.role === 'admin' ? '관리자' : '') : gTargets.map(id => byId(id).name).slice(0, 6).join(', ') + (gTargets.length > 6 ? ' 외' : '');
+  $('#gBal').innerHTML = one ? `<span class="coin">T</span>${num(p.balance)}` : '';
+  $('#gEdit').classList.toggle('hide', !one); $('#gEdit').open = false;
+  if (one) { $('#eName').value = p.name; $('#ePin').value = '' }
+  $('#gAmt').value = ''; $('#gReason').value = '';
+  $('#giveOv').classList.remove('hide'); setTimeout(() => $('#gAmt').focus(), 60);
+}
+const closeGive = () => $('#giveOv').classList.add('hide');
+async function doGive(sign) {
+  const a = parseInt($('#gAmt').value); if (!(a > 0)) { $('#gAmt').focus(); return toast('달란트 수를 입력해 주세요') }
+  $('#gGive').disabled = $('#gTake').disabled = true;
+  try {
+    const c = await call('admin_adjust', { p_ids: gTargets, p_delta: sign * a, p_type: sign > 0 ? 'give' : 'take', p_reason: $('#gReason').value.trim() });
+    toast(`${c > 1 ? c + '명에게 ' : ''}${a} 달란트 ${sign > 0 ? '지급' : '차감'}했어요`); closeGive(); if (selMode) exitSel(); loadMembers();
+  } catch (e) { fail(e) } finally { $('#gGive').disabled = $('#gTake').disabled = false }
+}
+$('#gGive').onclick = () => doGive(1); $('#gTake').onclick = () => doGive(-1);
+$('#gAmt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doGive(1) } };
+$('#gClose').onclick = closeGive; $('#giveOv').onclick = e => { if (e.target.id === 'giveOv') closeGive() };
+$('#eSave').onclick = async () => {
+  const p = byId(gTargets[0]), n = $('#eName').value.trim(), pin = $('#ePin').value;
+  if (!n) return toast('이름을 입력해 주세요'); if (pin && !/^\d{4}$/.test(pin)) return toast('번호는 숫자 4자리예요');
+  try { await call('admin_update_member', { p_id: p.id, p_name: n, p_pin: pin || null, p_role: p.role }); toast('저장했어요'); closeGive(); loadMembers() } catch (e) { fail(e) }
+};
+$('#eDel').onclick = async () => {
+  const p = byId(gTargets[0]); closeGive();
+  if (await ask(p.name + ' 삭제', '명단에서 지우고 로그인도 막아요. 지금까지의 기록은 남아요.', '삭제')) { try { await call('admin_remove_member', { p_id: p.id }); toast('삭제했어요'); loadMembers() } catch (e) { fail(e) } }
+};
+
+// ===== 잔치 =====
+async function loadItems() { try { ITEMS = await call('list_items'); renderFest() } catch (e) { fail(e) } }
+function renderFest() {
+  const q = $('#fSearch').value.trim();
+  let ps = [...MEMBERS].sort((a, b) => a.name.localeCompare(b.name, 'ko')); if (q) ps = ps.filter(p => p.name.includes(q));
+  $('#fPick').innerHTML = ps.slice(0, q ? 40 : 12).map(p => `<button class="chip" data-f="${esc(p.id)}" aria-pressed="${p.id === fPid}">${esc(p.name)} · ${num(p.balance)}</button>`).join('') + (!q && ps.length > 12 ? '<span class="muted" style="align-self:center">이름을 검색하면 더 보여요</span>' : '');
+  const p = byId(fPid); $('#fPicked').classList.toggle('hide', !p);
+  if (p) { $('#fName').textContent = p.name; $('#fBal').textContent = num(p.balance) }
+  const ed = $('#iEdit').checked;
+  $('#fItems').innerHTML = ITEMS.length ? ITEMS.map(i => `<button class="item" data-item="${i.id}"${p && p.balance < i.price ? ' disabled' : ''}>${ed ? `<span class="x" data-delitem="${i.id}" role="button" aria-label="${esc(i.name)} 삭제">✕</span>` : ''}<b>${esc(i.name)}</b><span class="price">${num(i.price)}</span></button>`).join('') : '<p class="muted" style="grid-column:1/-1;margin:0">아래 “상품 관리”에서 잔치 상품과 가격을 등록해 보세요.</p>';
+}
+$('#fSearch').oninput = renderFest;
+$('#fPick').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { fPid = b.dataset.f; renderFest() } };
+async function useTalent(amount, what) {
+  const p = byId(fPid); if (!p) return toast('먼저 사람을 선택해 주세요');
+  if (p.balance < amount && !await ask('달란트가 부족해요', `${p.name}의 잔액은 ${num(p.balance)}이에요. 그래도 사용할까요? (잔액이 마이너스가 돼요)`, '사용')) return false;
+  try { await call('admin_adjust', { p_ids: [p.id], p_delta: -amount, p_type: 'use', p_reason: what }); toast(`${p.name} · ${what} (−${num(amount)})`); await loadMembers(); return true } catch (e) { fail(e); return false }
+}
+$('#fItems').onclick = async e => {
+  const x = e.target.closest('[data-delitem]');
+  if (x) { e.stopPropagation(); const it = ITEMS.find(i => i.id == x.dataset.delitem); if (await ask(it.name + ' 삭제', '상품 목록에서 지워요.', '삭제')) { try { await call('admin_remove_item', { p_id: it.id }); loadItems() } catch (err) { fail(err) } } return }
+  const b = e.target.closest('[data-item]'); if (!b || b.disabled) return; const it = ITEMS.find(i => i.id == b.dataset.item); useTalent(it.price, it.name);
+};
+$('#fUse').onclick = async () => { const a = parseInt($('#fAmt').value); if (!(a > 0)) return toast('사용할 달란트를 입력해 주세요'); if (await useTalent(a, $('#fWhat').value.trim() || '잔치 사용')) { $('#fAmt').value = $('#fWhat').value = '' } };
+$('#itemForm').onsubmit = async e => { e.preventDefault(); const n = $('#iName').value.trim(), pr = parseInt($('#iPrice').value); if (!n || !(pr > 0)) return; try { await call('admin_add_item', { p_name: n, p_price: pr }); $('#iName').value = $('#iPrice').value = ''; toast('상품 추가됨'); loadItems() } catch (err) { fail(err) } };
+$('#iEdit').onchange = renderFest;
+
+// ===== 기록 =====
+const TYPE = { give: '지급', take: '차감', use: '잔치 사용', event: '이벤트' };
+async function loadLogs() { $('#logBar').classList.toggle('hide', !isAdmin()); try { LOGS = await call(isAdmin() ? 'admin_logs' : 'my_logs'); renderLogs() } catch (e) { fail(e) } }
+function renderLogs() {
+  const q = $('#lSearch').value.trim(), ty = $('#lType').value, adm = isAdmin();
+  const ls_ = LOGS.filter(l => (!ty || l.type === ty) && (!q || [l.name, l.reason, l.admin_name].join(' ').includes(q)));
+  $('#lList').innerHTML = ls_.length ? ls_.slice(0, 300).map(l => `<div class="log"><div class="d ${l.delta >= 0 ? 'plus' : 'minus'}">${l.delta >= 0 ? '+' : ''}${num(l.delta)}</div>
+    <div>${adm ? `<b>${esc(l.name)}</b> ` : ''}<span class="${adm ? 'muted' : ''}">${esc(TYPE[l.type] || '')}${l.reason ? ' · ' + esc(l.reason) : ''}</span>
+    <div class="meta">${fmtT(l.created_at)}${l.admin_name ? ' · ' + esc(l.admin_name) : ''} · 잔액 ${num(l.after)}</div></div>
+    ${adm ? `<button data-undo="${l.id}">되돌리기</button>` : '<span></span>'}</div>`).join('') : '<div class="empty"><b>기록이 없어요</b>달란트를 받거나 쓰면 여기에 남아요.</div>';
+}
+$('#lSearch').oninput = renderLogs; $('#lType').onchange = renderLogs;
+$('#lList').onclick = async e => {
+  const b = e.target.closest('[data-undo]'); if (!b) return; const l = LOGS.find(x => x.id == b.dataset.undo); if (!l) return;
+  if (!await ask('기록 되돌리기', `${l.name}의 ${l.delta > 0 ? '+' : ''}${l.delta} 달란트를 취소하고 잔액을 원래대로 돌려요.` + (l.type === 'event' ? ' 이벤트도 다시 받을 수 있게 돼요.' : ''), '되돌리기')) return;
+  try { await call('admin_undo', { p_log: l.id }); toast('되돌렸어요'); loadLogs() } catch (err) { fail(err) }
+};
+
+// ===== 이벤트 관리 =====
+const qrLink = code => `${location.origin}${location.pathname}?ev=${code}`;
+async function loadEvents() { try { EVENTS = await call('admin_events'); renderEvents() } catch (e) { fail(e) } }
+function evState(e) { const n = Date.now(); if (!e.active) return ['off', '꺼짐']; if (e.starts_at && new Date(e.starts_at) > n) return ['wait', '시작 전']; if (e.ends_at && new Date(e.ends_at) <= n) return ['off', '끝남']; return ['on', '진행 중'] }
+function renderEvents() {
+  $('#evList').innerHTML = EVENTS.length ? EVENTS.map(e => { const [c, t] = evState(e); return `<div class="evAdmin">
+    <div class="top"><div><b>${esc(e.title)}</b><div class="muted">+${num(e.reward)} 달란트 · ${esc(period(e))}</div><div class="muted">받은 사람 ${num(e.claims)}명</div></div><span class="st ${c}">${t}</span></div>
+    <div class="acts"><button class="sec" data-qr="${e.id}">QR 보기 · 인쇄</button><button class="ghost" data-cl="${e.id}">받은 사람</button><button class="ghost" data-tg="${e.id}">${e.active ? '끄기' : '켜기'}</button><button class="ghost" data-ed="${e.id}">수정</button><button class="ghost danger" data-rm="${e.id}">삭제</button></div></div>` }).join('')
+    : '<div class="empty"><b>아직 이벤트가 없어요</b>위에서 첫 이벤트를 만들어 보세요.</div>';
+}
+function resetEvForm() { editEv = null; $('#evForm').reset(); $('#evFormT').textContent = '+ 새 이벤트 만들기'; $('#evSave').textContent = '이벤트 만들기'; $('#evCancel').classList.add('hide') }
+$('#evCancel').onclick = resetEvForm;
+$('#evForm').onsubmit = async e => {
+  e.preventDefault(); const t = $('#eTitle').value.trim(), r = parseInt($('#eReward').value);
+  if (!t || !(r > 0)) return toast('이름과 달란트를 입력해 주세요');
+  const s = $('#eStart').value ? new Date($('#eStart').value).toISOString() : null, en = $('#eEnd').value ? new Date($('#eEnd').value).toISOString() : null;
+  try { await call('admin_save_event', { p_id: editEv, p_title: t, p_reward: r, p_starts: s, p_ends: en, p_active: true }); toast(editEv ? '수정했어요' : '이벤트를 만들었어요. QR을 인쇄해 보세요'); resetEvForm(); loadEvents() } catch (err) { fail(err) }
+};
+$('#evList').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const id = +(b.dataset.qr || b.dataset.cl || b.dataset.tg || b.dataset.ed || b.dataset.rm); const ev = EVENTS.find(x => x.id === id); if (!ev) return;
+  if (b.dataset.qr) return openPoster(ev);
+  if (b.dataset.cl) { try { const cs = await call('admin_event_claims', { p_id: id }); $('#cTitle').textContent = `${ev.title} · ${cs.length}명`; $('#cList').innerHTML = cs.length ? cs.map(c => `<div class="row"><div class="nm"><b>${esc(c.name)}</b></div><span class="muted">${fmtT(c.at)}</span></div>`).join('') : '<p class="muted">아직 받은 사람이 없어요.</p>'; $('#claimsOv').classList.remove('hide') } catch (err) { fail(err) } return }
+  if (b.dataset.tg) { try { await call('admin_toggle_event', { p_id: id, p_active: !ev.active }); loadEvents() } catch (err) { fail(err) } return }
+  if (b.dataset.ed) { editEv = id; $('#eTitle').value = ev.title; $('#eReward').value = ev.reward; $('#eStart').value = toLocalInput(ev.starts_at); $('#eEnd').value = toLocalInput(ev.ends_at); $('#evFormT').textContent = '이벤트 수정'; $('#evSave').textContent = '수정 저장'; $('#evCancel').classList.remove('hide'); $('#evBox').open = true; window.scrollTo({ top: 0, behavior: 'smooth' }); return }
+  if (b.dataset.rm) { if (await ask(ev.title + ' 삭제', '이벤트를 지우면 QR로 더 이상 받을 수 없어요. 이미 받은 달란트는 그대로예요.', '삭제')) { try { await call('admin_remove_event', { p_id: id }); loadEvents() } catch (err) { fail(err) } } }
+};
+$('#cClose').onclick = () => $('#claimsOv').classList.add('hide');
+let posterEv = null;
+function openPoster(ev) {
+  posterEv = ev; $('#pTitle').textContent = ev.title; $('#pReward').textContent = `+${num(ev.reward)} 달란트`; $('#pPeriod').textContent = period(ev);
+  if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(qrLink(ev.code)); q.make(); $('#pQr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }) }
+  else $('#pQr').innerHTML = '<p class="muted">QR을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';
+  $('#posterOv').classList.remove('hide');
+}
+$('#pClose').onclick = () => $('#posterOv').classList.add('hide');
+$('#pPrint').onclick = () => window.print();
+$('#pCopy').onclick = async () => { try { await navigator.clipboard.writeText(qrLink(posterEv.code)); toast('링크를 복사했어요') } catch (e) { toast('복사가 막혀 있어요') } };
+
+// ===== 관리자 =====
+function renderAdmins() {
+  const ad = MEMBERS.filter(m => m.role === 'admin'), others = MEMBERS.filter(m => m.role !== 'admin');
+  $('#adList').innerHTML = ad.map(a => `<div class="row"><div class="nm"><b>${esc(a.name)}</b>${a.id === ME.id ? '<span class="tag ad">나</span>' : ''}</div>${a.id === ME.id ? '' : `<button class="ghost danger" data-unad="${esc(a.id)}">관리자 해제</button>`}</div>`).join('');
+  $('#adPick').innerHTML = others.length ? '<option value="">사람 선택</option>' + others.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('') : '<option value="">지정할 수 있는 사람이 없어요</option>';
+}
+async function setRole(id, role) { const m = byId(id); try { await call('admin_update_member', { p_id: id, p_name: m.name, p_pin: null, p_role: role }); toast(role === 'admin' ? m.name + ' 관리자 지정' : m.name + ' 관리자 해제'); loadMembers() } catch (e) { fail(e) } }
+$('#adAdd').onclick = () => { const id = $('#adPick').value; if (!id) return toast('사람을 선택해 주세요'); setRole(id, 'admin') };
+$('#adList').onclick = async e => { const b = e.target.closest('[data-unad]'); if (!b) return; const m = byId(b.dataset.unad); if (await ask('관리자 해제', `${m.name}님을 일반 회원으로 바꿀까요?`, '해제')) setRole(m.id, 'member') };
+
+// ===== QR 스캔 / 받기 =====
+let stream = null, scanning = false, detector = null;
+function codeFrom(text) {
+  if (!text) return null; text = text.trim();
+  try { const u = new URL(text); const c = u.searchParams.get('ev'); if (c) return c } catch (e) {}
+  return /^[0-9a-f]{18}$/i.test(text) ? text : null;
+}
+async function startScan() {
+  $('#scanOv').classList.remove('hide'); $('#scanMsg').textContent = '카메라를 켜는 중…';
+  try {
+    if ('BarcodeDetector' in window) { try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) detector = new BarcodeDetector({ formats: ['qr_code'] }) } catch (e) {} }
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    const v = $('#video'); v.srcObject = stream; await v.play();
+    $('#scanMsg').textContent = 'QR을 비추면 자동으로 읽어요'; scanning = true; tick();
+  } catch (e) { $('#scanMsg').textContent = '카메라를 켤 수 없어요. 카메라 권한을 허용하거나 아래 ‘사진으로 찍어서 올리기’를 눌러 주세요.' }
+}
+function stopScan() { scanning = false; if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null } $('#scanOv').classList.add('hide') }
+const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+async function decodeSource(src, w, h) {
+  if (detector) { try { const r = await detector.detect(src); if (r[0]) return r[0].rawValue } catch (e) {} }
+  if (window.jsQR) { const s = Math.min(1, 800 / Math.max(w, h)); cv.width = w * s | 0; cv.height = h * s | 0; cx.drawImage(src, 0, 0, cv.width, cv.height); const d = cx.getImageData(0, 0, cv.width, cv.height); const r = jsQR(d.data, d.width, d.height); if (r) return r.data }
+  return null;
+}
+async function tick() {
+  if (!scanning) return; const v = $('#video');
+  if (v.readyState >= 2) { const t = await decodeSource(v, v.videoWidth, v.videoHeight); if (t) { const c = codeFrom(t); if (c) { stopScan(); return claim(c) } $('#scanMsg').textContent = '달란트 은행 QR이 아니에요' } }
+  setTimeout(() => requestAnimationFrame(tick), 120);
+}
+$('#scanFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const bmp = await createImageBitmap(f); const t = await decodeSource(bmp, bmp.width, bmp.height); const c = codeFrom(t); if (c) { stopScan(); claim(c) } else $('#scanMsg').textContent = '사진에서 QR을 찾지 못했어요. 더 가까이, 밝은 곳에서 찍어 주세요.' }
+  catch (err) { $('#scanMsg').textContent = '사진을 읽지 못했어요' }
+};
+$('#scanBtn').onclick = startScan; $('#scanClose').onclick = stopScan;
+async function claim(code) {
+  try {
+    const r = await call('claim_event', { p_code: code });
+    $('#resBody').innerHTML = `<div class="badge ok">+${num(r.reward)}</div><h2>달란트를 받았어요!</h2><p class="muted" style="margin:0">${esc(r.title)}</p><p style="margin:4px 0 0;font-weight:600">지금 내 달란트 <span style="color:var(--priInk)">${num(r.balance)}</span></p>`;
+    if (ME) { ME.balance = r.balance; renderMe() }
+  } catch (e) {
+    $('#resBody').innerHTML = `<div class="badge no">!</div><h2>받지 못했어요</h2><p class="muted" style="margin:0">${esc(e.message)}</p>`;
+  }
+  $('#resOv').classList.remove('hide'); loadHome();
+}
+$('#resOk').onclick = () => $('#resOv').classList.add('hide');
+
+// ===== 시작 =====
+function enterApp(msg) {
+  $('#auth').classList.add('hide'); $('#app').classList.remove('hide');
+  renderMe(); buildMenu(); show(location.hash.slice(1)); if (msg) toast(msg);
+  const p = ls.get(PEND); if (p) { ls.set(PEND, null); setTimeout(() => claim(p), 300) }
+}
+(async function init() {
+  const ev = new URLSearchParams(location.search).get('ev');
+  if (ev) { ls.set(PEND, ev); history.replaceState(null, '', location.pathname + location.hash) }
+  if (!token) { showAuth(); if (ev) $('#aErr').textContent = '로그인하면 이벤트 달란트를 바로 받아요'; return }
+  try { const h = await call('home'); ME = h.me; enterApp() } catch (e) { if (token) { toast(e.message); } showAuth() }
+})();
+})();
