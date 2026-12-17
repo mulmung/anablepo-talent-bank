@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261213180756';
+const VER = '20261217204622';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -25,6 +25,30 @@ const fmtT = t => { const d = new Date(t), n = new Date(); const hm = d.toLocale
 const fmtD = t => { const d = new Date(t); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) };
 const toLocalInput = t => { if (!t) return ''; const d = new Date(t); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}` };
 const period = e => e.starts_at || e.ends_at ? `${e.starts_at ? fmtD(e.starts_at) : '지금'} ~ ${e.ends_at ? fmtD(e.ends_at) : '계속'}` : '기간 제한 없음';
+
+// ===== 롤링 숫자 =====
+// 자리마다 0~9가 세로로 굴러가며 새 숫자에 멈춰요. 같은 자릿수면 이전 숫자에서 이어서 굴러가요.
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function roll(el, n) {
+  if (!el) return;
+  const s = num(n); if (el.dataset.v === s) return;
+  el.dataset.v = s; el.setAttribute('aria-label', s);
+  if (reduceMotion) { el.textContent = s; return }
+  const chars = [...s];
+  let cols = [...el.querySelectorAll('.odc')];
+  const sameShape = el.dataset.shape === chars.map(c => /\d/.test(c) ? 'd' : c).join('');
+  if (!sameShape) {
+    el.dataset.shape = chars.map(c => /\d/.test(c) ? 'd' : c).join('');
+    el.innerHTML = chars.map(c => /\d/.test(c) ? '<span class="od" aria-hidden="true"><span class="odc"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span>' : `<span class="ods" aria-hidden="true">${c}</span>`).join('');
+    cols = [...el.querySelectorAll('.odc')];
+    void el.offsetWidth; // 처음엔 0에서 시작
+  }
+  const digits = chars.filter(c => /\d/.test(c));
+  requestAnimationFrame(() => cols.forEach((c, i) => {
+    c.style.transitionDelay = (cols.length - 1 - i) * 70 + 'ms';
+    c.style.transform = `translateY(${-digits[i] * 10}%)`;
+  }));
+}
 
 // ===== 서버 =====
 let token = ls.get(TK);
@@ -128,7 +152,7 @@ async function loadHome() {
     setUnread(h.mail ? +h.mail.unread : 0); const lt = h.mail && h.mail.latest;
     $('#mailBar').classList.toggle('hide', !UNREAD || !lt); if (lt) { $('#mailTitle').textContent = lt.title; $('#mailN').textContent = UNREAD; $('#mailBar').dataset.id = lt.id }
     const pn = h.stats ? h.stats.pending || 0 : 0; $('#pendBar').classList.toggle('hide', !pn); $('#pendN').textContent = pn;
-    if (h.stats) { $('#stN').textContent = num(h.stats.n); $('#stT').textContent = num(h.stats.total); $('#stD').textContent = num(h.stats.given); $('#stU').textContent = num(h.stats.used) }
+    if (h.stats) { roll($('#stN'), h.stats.n); roll($('#stT'), h.stats.total); roll($('#stD'), h.stats.given); roll($('#stU'), h.stats.used) }
     const ev = h.events || [];
     $('#homeEvents').innerHTML = ev.length ? ev.map(e => `<div class="ev${e.claimed ? ' done' : ''}">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></div>
@@ -140,7 +164,7 @@ async function loadHome() {
 function renderMe() {
   if (!ME) return;
   $('#meChip').innerHTML = `${esc(ME.name)} · <b>${num(ME.balance)}</b>`;
-  $('#myBalN').textContent = num(ME.balance); $('#myName').textContent = ME.name + (isAdmin() ? ' · 관리자' : '');
+  roll($('#myBalN'), ME.balance); $('#myName').textContent = ME.name + (isAdmin() ? ' · 관리자' : '');
   $('#homeT').textContent = isAdmin() ? '달란트 현황' : `${ME.name}님의 달란트`;
 }
 $('#pendBar').onclick = () => nav('people');
