@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261217221207';
+const VER = '20261217225451';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -27,27 +27,39 @@ const toLocalInput = t => { if (!t) return ''; const d = new Date(t); const p = 
 const period = e => e.starts_at || e.ends_at ? `${e.starts_at ? fmtD(e.starts_at) : '지금'} ~ ${e.ends_at ? fmtD(e.ends_at) : '계속'}` : '기간 제한 없음';
 
 // ===== 롤링 숫자 =====
-// 자리마다 0~9가 세로로 굴러가며 새 숫자에 멈춰요. 같은 자릿수면 이전 숫자에서 이어서 굴러가요.
+// 0(또는 이전 숫자)부터 새 숫자까지 쭉 세어 올라가요. 자동차 계기판처럼 일의 자리가 계속 돌고,
+// 십의 자리·백의 자리는 아래 자리가 9→0으로 넘어갈 때 함께 넘어가요.
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STRIP = '<span class="odc"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span></span>';
 function roll(el, n) {
   if (!el) return;
+  n = Math.round(+n || 0);
   const s = num(n); if (el.dataset.v === s) return;
+  const from = el.dataset.v ? +el.dataset.v.replace(/,/g, '') || 0 : 0;
   el.dataset.v = s; el.setAttribute('aria-label', s);
-  if (reduceMotion) { el.textContent = s; return }
-  const chars = [...s];
-  let cols = [...el.querySelectorAll('.odc')];
-  const sameShape = el.dataset.shape === chars.map(c => /\d/.test(c) ? 'd' : c).join('');
-  if (!sameShape) {
-    el.dataset.shape = chars.map(c => /\d/.test(c) ? 'd' : c).join('');
-    el.innerHTML = chars.map(c => /\d/.test(c) ? '<span class="od" aria-hidden="true"><span class="odc"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span>' : `<span class="ods" aria-hidden="true">${c}</span>`).join('');
-    cols = [...el.querySelectorAll('.odc')];
-    void el.offsetWidth; // 처음엔 0에서 시작
+  cancelAnimationFrame(el._raf);
+  if (reduceMotion || n < 0 || from < 0) { el.textContent = s; delete el.dataset.d; return }
+  const D = String(Math.max(n, from, 1)).length;
+  if (el.dataset.d !== String(D)) {
+    el.dataset.d = D; let h = '';
+    for (let i = D - 1; i >= 0; i--) { h += `<span class="od" data-i="${i}" aria-hidden="true">${STRIP}</span>`; if (i > 0 && i % 3 === 0) h += `<span class="ods" data-i="${i}" aria-hidden="true">,</span>` }
+    el.innerHTML = h;
   }
-  const digits = chars.filter(c => /\d/.test(c));
-  requestAnimationFrame(() => cols.forEach((c, i) => {
-    c.style.transitionDelay = (cols.length - 1 - i) * 70 + 'ms';
-    c.style.transform = `translateY(${-digits[i] * 10}%)`;
-  }));
+  const cols = [...el.querySelectorAll('.od')].map(c => [+c.dataset.i, c, c.firstChild]), commas = [...el.querySelectorAll('.ods')].map(c => [+c.dataset.i, c]);
+  const dur = 900 + Math.min(700, D * 160), t0 = performance.now();
+  const frame = now => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    const v = p === 1 ? n : from + (n - from) * e, k = String(Math.max(1, Math.floor(v))).length;
+    for (const [i, c, strip] of cols) {
+      c.style.display = i < k ? '' : 'none';
+      const pl = Math.pow(10, i);
+      const pos = i === 0 ? v % 10 : Math.floor(v / pl) % 10 + Math.max(0, (v % pl) - (pl - 1));
+      strip.style.transform = `translateY(${-pos * 100 / 11}%)`;
+    }
+    for (const [i, c] of commas) c.style.display = i < k ? '' : 'none';
+    if (p < 1) el._raf = requestAnimationFrame(frame);
+  };
+  el._raf = requestAnimationFrame(frame);
 }
 
 // ===== 서버 =====
@@ -125,7 +137,7 @@ function show(t) {
   if (TITLES[t]) $('#secTitle').textContent = t === 'logs' && !isAdmin() ? '내 기록' : t === 'account' && acctId ? '통장 보기' : TITLES[t];
   menuOpen(false); if (t !== 'people' && selMode) exitSel(); window.scrollTo(0, 0);
   if (t === 'people') { staggerPeople = true; if (MEMBERS.length) renderPeople() }
-  if (t === 'home') ['#stN', '#stT', '#stD', '#stU'].concat(keepCard ? [] : ['#myBalN']).forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.shape }); // 홈에 올 때마다 0부터 다시 굴러가게
+  if (t === 'home') ['#stN', '#stT', '#stD', '#stU'].concat(keepCard ? [] : ['#myBalN']).forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.d }); // 홈에 올 때마다 0부터 다시 굴러가게
   load(t);
 }
 function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
@@ -138,7 +150,7 @@ document.addEventListener('click', e => { if (!$('#menu').classList.contains('hi
 function prefillAccount() {
   if (acctId || !ME) return;
   $('#acLabel').textContent = '지금 내 달란트'; $('#acWho').textContent = ME.name + (isAdmin() ? ' · 관리자' : '');
-  const big = $('#acBal'), v = num(ME.balance); big.textContent = v; big.dataset.v = v; delete big.dataset.shape; // 카드가 움직이는 동안 숫자는 그대로
+  const big = $('#acBal'), v = num(ME.balance); big.textContent = v; big.dataset.v = v; delete big.dataset.d; // 카드가 움직이는 동안 숫자는 그대로
 }
 window.addEventListener('hashchange', () => {
   const t = location.hash.slice(1) || 'home'; if (!TITLES[t]) fromHome = false;
@@ -373,7 +385,7 @@ async function loadAccount() {
     ACC = await call('my_account', acctId ? { p_member: acctId } : {}); const a = ACC, m = a.me, self = m.self;
     $('#secTitle').textContent = self ? '내 통장' : `${m.name}님 통장`;
     $('#acLabel').textContent = self ? '지금 내 달란트' : '지금 달란트'; $('#acWho').textContent = m.name + (m.role === 'admin' ? ' · 관리자' : '');
-    const big = $('#acBal'); if (!self) { delete big.dataset.v; delete big.dataset.shape } roll(big, m.balance);
+    const big = $('#acBal'); if (!self) { delete big.dataset.v; delete big.dataset.d } roll(big, m.balance);
     $('#acMIn').textContent = '+' + num(a.sum.month_in); $('#acMOut').textContent = '−' + num(a.sum.month_out);
     $('#acAll').textContent = `지금까지 받은 달란트 +${num(a.sum.all_in)} · 쓴 달란트 −${num(a.sum.all_out)}`;
     const bt = a.by_type || {}, keys = ['give', 'event', 'use', 'take'].filter(k => bt[k] && bt[k].amount > 0), tot = keys.reduce((x, k) => x + bt[k].amount, 0);
