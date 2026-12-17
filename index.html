@@ -134,6 +134,16 @@ section.tab{padding:18px 0}
 .myBal{margin-top:14px;border-radius:18px;padding:22px 20px;background:var(--pri);color:#fff;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;box-shadow:0 16px 34px rgba(106,63,224,.25)}
 .myBal small{opacity:.8;font-size:14px}
 .myBal b{display:block;font-size:44px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#myBal,.acHero{view-transition-name:balcard}
+#topbar{view-transition-name:topbar}
+::view-transition-group(balcard){animation-duration:.48s;animation-timing-function:cubic-bezier(.2,.85,.2,1)}
+::view-transition-old(balcard),::view-transition-new(balcard){height:100%;width:100%;object-fit:cover;object-position:top left}
+::view-transition-old(root){animation:.22s ease-out both vtOut}
+::view-transition-new(root){animation:.38s cubic-bezier(.2,.85,.2,1) .08s both vtIn}
+@keyframes vtOut{to{opacity:0}}
+@keyframes vtIn{from{opacity:0;transform:translateY(18px)}}
+@keyframes pgIn{from{opacity:0;transform:translateY(22px)}}
+.pgIn{animation:pgIn .4s cubic-bezier(.2,.85,.2,1) both}
 .myBal{width:100%;text-align:left;border:0;cursor:pointer;min-height:0;font-weight:inherit}
 .myBal:active{transform:scale(.99)}
 .mbR{display:grid;justify-items:end;gap:6px;padding-bottom:6px}
@@ -593,6 +603,6 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-<script src="app.js?v=20261217220936" defer></script>
+<script src="app.js?v=20261217221207" defer></script>
 </body>
 </html>

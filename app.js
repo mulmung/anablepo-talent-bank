@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261217220936';
+const VER = '20261217221207';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -114,6 +114,7 @@ function buildMenu() {
   $('#menuList').innerHTML = items.map(([t, a, b]) => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + '<hr><button data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
 }
 const menuOpen = o => { $('#menu').classList.toggle('hide', !o); $('#menuBtn').setAttribute('aria-expanded', o); $('#menuBtn').setAttribute('aria-label', o ? '메뉴 닫기' : '메뉴 열기') };
+let keepCard = false;
 function show(t) {
   if (!TITLES[t] || (!isAdmin() && ADMIN_ONLY.includes(t))) t = 'home';
   tab = t;
@@ -124,7 +125,7 @@ function show(t) {
   if (TITLES[t]) $('#secTitle').textContent = t === 'logs' && !isAdmin() ? '내 기록' : t === 'account' && acctId ? '통장 보기' : TITLES[t];
   menuOpen(false); if (t !== 'people' && selMode) exitSel(); window.scrollTo(0, 0);
   if (t === 'people') { staggerPeople = true; if (MEMBERS.length) renderPeople() }
-  if (t === 'home') ['#stN', '#stT', '#stD', '#stU', '#myBalN'].forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.shape }); // 홈에 올 때마다 0부터 다시 굴러가게
+  if (t === 'home') ['#stN', '#stT', '#stD', '#stU'].concat(keepCard ? [] : ['#myBalN']).forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.shape }); // 홈에 올 때마다 0부터 다시 굴러가게
   load(t);
 }
 function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
@@ -133,7 +134,27 @@ $('#menuBtn').onclick = e => { e.stopPropagation(); menuOpen($('#menu').classLis
 $('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.out) { menuOpen(false); signOut() } else if (b.dataset.t === 'account' && tab === 'account' && acctId) { acctId = null; menuOpen(false); show('account') } else nav(b.dataset.t) };
 $('#homeBtn').onclick = goHome; $('#backBtn').onclick = goHome;
 document.addEventListener('click', e => { if (!$('#menu').classList.contains('hide') && !e.target.closest('#topbar')) menuOpen(false) });
-window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (!TITLES[t]) fromHome = false; show(t) });
+// 홈 ↔ 내 통장: 보라색 카드가 그대로 커지고 작아지는 공유 요소 전환
+function prefillAccount() {
+  if (acctId || !ME) return;
+  $('#acLabel').textContent = '지금 내 달란트'; $('#acWho').textContent = ME.name + (isAdmin() ? ' · 관리자' : '');
+  const big = $('#acBal'), v = num(ME.balance); big.textContent = v; big.dataset.v = v; delete big.dataset.shape; // 카드가 움직이는 동안 숫자는 그대로
+}
+window.addEventListener('hashchange', () => {
+  const t = location.hash.slice(1) || 'home'; if (!TITLES[t]) fromHome = false;
+  const shared = (tab === 'home' && t === 'account' && !acctId) || (tab === 'account' && !acctId && (t === 'home' || !TITLES[t]));
+  if (shared && document.startViewTransition && !reduceMotion) {
+    document.documentElement.classList.add('vt');
+    if (t === 'account') prefillAccount();
+    keepCard = t !== 'account';
+    const vt = document.startViewTransition(() => { show(t); keepCard = false });
+    vt.finished.finally(() => document.documentElement.classList.remove('vt'));
+  } else {
+    if (shared) { const sec = $('#t-' + (t === 'account' ? 'account' : 'home')); sec.classList.remove('pgIn'); void sec.offsetWidth; sec.classList.add('pgIn') } // 지원 안 되는 폰은 부드럽게 올라오기
+    if (t === 'account') prefillAccount();
+    show(t);
+  }
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); $('#noteOv').classList.add('hide'); $('#composeOv').classList.add('hide'); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
 
 function load(t) {
@@ -352,7 +373,7 @@ async function loadAccount() {
     ACC = await call('my_account', acctId ? { p_member: acctId } : {}); const a = ACC, m = a.me, self = m.self;
     $('#secTitle').textContent = self ? '내 통장' : `${m.name}님 통장`;
     $('#acLabel').textContent = self ? '지금 내 달란트' : '지금 달란트'; $('#acWho').textContent = m.name + (m.role === 'admin' ? ' · 관리자' : '');
-    const big = $('#acBal'); delete big.dataset.v; delete big.dataset.shape; roll(big, m.balance);
+    const big = $('#acBal'); if (!self) { delete big.dataset.v; delete big.dataset.shape } roll(big, m.balance);
     $('#acMIn').textContent = '+' + num(a.sum.month_in); $('#acMOut').textContent = '−' + num(a.sum.month_out);
     $('#acAll').textContent = `지금까지 받은 달란트 +${num(a.sum.all_in)} · 쓴 달란트 −${num(a.sum.all_out)}`;
     const bt = a.by_type || {}, keys = ['give', 'event', 'use', 'take'].filter(k => bt[k] && bt[k].amount > 0), tot = keys.reduce((x, k) => x + bt[k].amount, 0);
