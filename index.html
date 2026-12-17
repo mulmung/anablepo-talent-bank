@@ -9,7 +9,7 @@
 <title>아나블레포 달란트 은행</title>
 <link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#fff;--soft:#f7f5fc;--card:#fff;--ink:#17141f;--mute:#6e6880;--line:#e6e3ee;--pri:#6a3fe0;--priInk:#5a2fd0;--tint:#efeafd;--neg:#c2324a;--ok:#1f7a55}
+:root{color-scheme:light;--bg:#fff;--soft:#f6f6f9;--card:#fff;--ink:#16122a;--mute:#6b6880;--line:#e6e6ee;--pri:#5b2eff;--priInk:#4a1fe6;--tint:#f0ebff;--lime:#c6f35e;--limeInk:#24330a;--neg:#c2324a;--ok:#3f6b0a}
 *{box-sizing:border-box;min-width:0}
 html{background:#fff}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.01em;overflow-x:clip;padding-bottom:96px;-webkit-tap-highlight-color:transparent}
@@ -18,7 +18,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:10px;padding:0 14px;font-weight:600;transition:background .15s,opacity .15s}
 button:disabled{opacity:.45;cursor:not-allowed}
 input,select,textarea{font-size:16px;min-height:46px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;width:100%}
-input:focus,select:focus,textarea:focus{border-color:var(--pri);outline:0;box-shadow:0 0 0 3px rgba(106,63,224,.18)}
+input:focus,select:focus,textarea:focus{border-color:var(--pri);outline:0;box-shadow:0 0 0 3px rgba(91,46,255,.18)}
 :focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 .wrap{max-width:860px;margin:0 auto;padding:0 16px}
 .coin{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--tint);color:var(--priInk);font-weight:800;font-size:.75em;flex:none}
@@ -39,7 +39,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri);outline:0;box-sh
 #auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(#fff 0 55%,var(--soft) 55%)}
 .authBox{width:100%;max-width:400px}
 .brand{display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:26px;text-align:center}
-.brand .logo{width:64px;height:64px;border-radius:20px;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:800;box-shadow:0 12px 28px rgba(106,63,224,.3)}
+.brand .logo{width:64px;height:64px;border-radius:20px;background:var(--pri);color:var(--lime);display:grid;place-items:center;font-size:30px;font-weight:800;box-shadow:0 12px 28px rgba(91,46,255,.3)}
 .brand h1{font-size:26px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 18px;box-shadow:0 18px 40px rgba(30,15,70,.06);display:grid;gap:12px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:4px}
@@ -75,11 +75,11 @@ label.f{display:grid;gap:6px;font-size:14px;font-weight:600}
 .tb{display:flex;align-items:center;gap:8px;min-height:60px}
 .tb h1{font-size:17px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #homeBtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px}
-#homeBtn .coin{background:var(--pri);color:#fff;font-size:12px;width:26px;height:26px}
+#homeBtn .coin{background:var(--pri);color:var(--lime);font-size:12px;width:26px;height:26px}
 #menuBtn{width:44px;padding:0;display:grid;place-content:center;gap:4px;margin-left:-10px}
 #menuBtn{position:relative}
-#menuDot{position:absolute;top:6px;right:4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--neg);color:#fff;font-size:11px;font-style:normal;font-weight:700;line-height:17px;text-align:center}
-.mbadge{display:inline-block;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--neg);color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;margin-left:6px;vertical-align:1px}
+#menuDot{position:absolute;top:6px;right:4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--lime);color:var(--limeInk);font-size:11px;font-style:normal;box-shadow:0 0 0 2px #fff;font-weight:700;line-height:17px;text-align:center}
+.mbadge{display:inline-block;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--lime);color:var(--limeInk);font-size:12px;font-weight:700;line-height:20px;text-align:center;margin-left:6px;vertical-align:1px}
 #menuBtn span{display:block;width:20px;height:2px;background:var(--ink);border-radius:2px;transition:transform .2s,opacity .2s}
 #menuBtn[aria-expanded=true] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
 #menuBtn[aria-expanded=true] span:nth-child(2){opacity:0}
@@ -115,7 +115,7 @@ section.tab{padding:18px 0}
 .homeT{font-size:24px;margin-top:4px}
 .pendBar{width:100%;margin-top:12px;display:flex;justify-content:space-between;align-items:center;background:#fff4e5;color:#8a4b00;border:1px solid #f5d9b0;border-radius:12px;min-height:52px;padding:0 16px}
 .pendBar b{font-size:18px}
-.mailBar{width:100%;margin-top:12px;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid rgba(106,63,224,.3);border-radius:14px;min-height:64px;padding:10px 14px;box-shadow:0 6px 18px rgba(106,63,224,.08)}
+.mailBar{width:100%;margin-top:12px;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid rgba(91,46,255,.3);border-radius:14px;min-height:64px;padding:10px 14px;box-shadow:0 6px 18px rgba(91,46,255,.08)}
 .mailBar .mi{width:40px;height:40px;border-radius:12px;background:var(--tint);color:var(--priInk);display:grid;place-items:center;font-size:20px;flex:none}
 .mailBar .mt{flex:1;display:grid;overflow:hidden}
 .mailBar .mt small{font-size:12px;color:var(--priInk);font-weight:700}
@@ -126,12 +126,13 @@ section.tab{padding:18px 0}
 .stat b{display:block;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .stat span{font-size:13px;color:var(--mute)}
 .stat.hl b{color:var(--priInk)}
+.stat.ok b{color:var(--ok)}
 .od{display:inline-block;height:1.12em;line-height:1.12em;overflow:hidden;vertical-align:bottom}
 .odc{display:flex;flex-direction:column;will-change:transform}
 .odc span{height:1.12em;display:block}
 .ods{display:inline-block}
 .stat b .od,.stat b .od span,.stat b .ods,.myBal b .od,.myBal b .od span,.myBal b .ods{font-size:inherit;color:inherit;opacity:1;padding:0;font-weight:inherit}
-.myBal{margin-top:14px;border-radius:18px;padding:22px 20px;background:var(--pri);color:#fff;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;box-shadow:0 16px 34px rgba(106,63,224,.25)}
+.myBal{margin-top:14px;border-radius:18px;padding:22px 20px;background:var(--pri);color:#fff;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;box-shadow:0 16px 34px rgba(91,46,255,.25)}
 .myBal small{opacity:.8;font-size:14px}
 .myBal b{display:block;font-size:44px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 #myBal,.acHero{view-transition-name:balcard}
@@ -148,7 +149,7 @@ section.tab{padding:18px 0}
 .myBal:active{transform:scale(.99)}
 .mbR{display:grid;justify-items:end;gap:6px;padding-bottom:6px}
 .mbR #myName{font-size:15px;opacity:.85}
-.mbGo{font-size:13px;font-weight:700;background:rgba(255,255,255,.18);border-radius:99px;padding:5px 11px}
+.mbGo{font-size:13px;font-weight:700;background:var(--lime);color:var(--limeInk);border-radius:99px;padding:5px 11px}
 .evHead{display:flex;align-items:center;justify-content:space-between;margin:26px 0 10px}
 .evHead h3{font-size:18px}
 .evs{display:grid;gap:8px}
@@ -157,18 +158,18 @@ section.tab{padding:18px 0}
 .ev .t{flex:1}
 .ev .t b{display:block}
 .ev .t small{color:var(--mute);font-size:13px}
-.ev .rw{font-weight:800;color:var(--priInk);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ev.done{opacity:.6}.ev.done .rw{color:var(--ok)}
+.ev .rw{font-weight:800;background:var(--lime);color:var(--limeInk);border-radius:99px;padding:5px 11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ev.done{opacity:.6}.ev.done .rw{background:var(--soft);color:var(--ok)}
 .none{text-align:center;padding:30px 16px;color:var(--mute);border:1px dashed var(--line);border-radius:14px;background:var(--soft)}
 .none b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
-#scanBtn{width:100%;min-height:60px;font-size:18px;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:14px;box-shadow:0 12px 26px rgba(106,63,224,.25)}
+#scanBtn{width:100%;min-height:60px;font-size:18px;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:14px;box-shadow:0 12px 26px rgba(91,46,255,.25)}
 </style>
 <section class="tab" id="t-home">
   <h2 class="homeT" id="homeT">달란트 현황</h2>
   <div class="stats hide" id="adminStats">
     <div class="stat"><b id="stN">0</b><span>등록 인원</span></div>
     <div class="stat hl"><b id="stT">0</b><span>모두 가진 달란트</span></div>
-    <div class="stat"><b id="stD">0</b><span>오늘 지급</span></div>
+    <div class="stat ok"><b id="stD">0</b><span>오늘 지급</span></div>
     <div class="stat"><b id="stU">0</b><span>오늘 사용</span></div>
   </div>
   <button class="pendBar hide" id="pendBar"><span>가입 승인 대기 <b id="pendN">0</b>명</span><span>확인하기 ›</span></button>
@@ -225,7 +226,7 @@ details.box .in{display:grid;gap:8px;padding-bottom:14px}
 
 <!-- 잔치 -->
 <style>
-#fPicked{background:var(--tint);border:1px solid rgba(106,63,224,.25);border-radius:16px;padding:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+#fPicked{background:var(--tint);border:1px solid rgba(91,46,255,.25);border-radius:16px;padding:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
 #fPicked .big{font-size:clamp(38px,10vw,52px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin-left:auto;color:var(--priInk)}
 #fPicked h2{font-size:22px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
@@ -322,7 +323,7 @@ h3.s{font-size:16px;margin:18px 0 10px}
 
 <!-- 내 통장 -->
 <style>
-.acHero{background:var(--pri);color:#fff;border-radius:20px;padding:22px 20px;box-shadow:0 16px 34px rgba(106,63,224,.25)}
+.acHero{background:var(--pri);color:#fff;border-radius:20px;padding:22px 20px;box-shadow:0 16px 34px rgba(91,46,255,.25)}
 .acHero small{opacity:.8;font-size:14px}
 .acHero .who{font-size:15px;opacity:.85;margin-top:2px}
 .acHero b.big{display:block;font-size:46px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin-top:6px}
@@ -352,7 +353,7 @@ h3.s{font-size:16px;margin:18px 0 10px}
 .dgrp{font-size:13px;font-weight:700;color:var(--mute);margin:14px 2px 6px}
 .tx{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
 .tx .ti{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:17px;flex:none}
-.tx .ti.give{background:#e6f5ee;color:var(--ok)}.tx .ti.event{background:var(--tint);color:var(--priInk)}.tx .ti.use{background:#fff1e6;color:#b35a00}.tx .ti.take{background:#fde8ec;color:var(--neg)}
+.tx .ti.give{background:#f1fbd9;color:var(--ok)}.tx .ti.event{background:var(--tint);color:var(--priInk)}.tx .ti.use{background:#fff1e6;color:#b35a00}.tx .ti.take{background:#fde8ec;color:var(--neg)}
 .tx .tm{flex:1;overflow:hidden}
 .tx .tm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .tm small{font-size:12.5px;color:var(--mute)}
@@ -413,7 +414,7 @@ h3.s{font-size:16px;margin:18px 0 10px}
 .mtabs button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(30,15,70,.08)}
 .note{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;text-align:left;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:64px}
 .note .dot{width:8px;height:8px;border-radius:50%;background:transparent}
-.note.unread .dot{background:var(--pri)}
+.note.unread .dot{background:var(--lime);box-shadow:0 0 0 1px #9bc92f}
 .note.unread b{font-weight:800}
 .note b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .note small{color:var(--mute);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -477,7 +478,7 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 #scanMsg{text-align:center;opacity:.85;font-size:15px;margin:0}
 .res{text-align:center;display:grid;gap:8px;justify-items:center;padding:8px 0}
 .res .badge{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:800}
-.res .badge.ok{background:var(--tint);color:var(--priInk)}.res .badge.no{background:#fde8ec;color:var(--neg)}
+.res .badge.ok{background:var(--lime);color:var(--limeInk)}.res .badge.no{background:#fde8ec;color:var(--neg)}
 .res h2{font-size:26px}
 .poster{display:grid;justify-items:center;gap:10px;text-align:center;padding:10px 0}
 .poster .qr{width:min(78vw,320px);aspect-ratio:1;display:grid;place-items:center}
@@ -603,6 +604,6 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-<script src="app.js?v=20261217225451" defer></script>
+<script src="app.js?v=20261217230119" defer></script>
 </body>
 </html>
