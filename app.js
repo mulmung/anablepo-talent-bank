@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261217204817';
+const VER = '20261217220436';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -123,6 +123,7 @@ function show(t) {
   if (TITLES[t]) $('#secTitle').textContent = t === 'logs' && !isAdmin() ? '내 기록' : TITLES[t];
   menuOpen(false); if (t !== 'people' && selMode) exitSel(); window.scrollTo(0, 0);
   if (t === 'people') { staggerPeople = true; if (MEMBERS.length) renderPeople() }
+  if (t === 'home') ['#stN', '#stT', '#stD', '#stU', '#myBalN'].forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.shape }); // 홈에 올 때마다 0부터 다시 굴러가게
   load(t);
 }
 function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
