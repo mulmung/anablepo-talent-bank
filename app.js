@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261217204622';
+const VER = '20261217204817';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -122,6 +122,7 @@ function show(t) {
   $('#secHead').classList.toggle('hide', t === 'home');
   if (TITLES[t]) $('#secTitle').textContent = t === 'logs' && !isAdmin() ? '내 기록' : TITLES[t];
   menuOpen(false); if (t !== 'people' && selMode) exitSel(); window.scrollTo(0, 0);
+  if (t === 'people') { staggerPeople = true; if (MEMBERS.length) renderPeople() }
   load(t);
 }
 function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
@@ -175,6 +176,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 
 // ===== 명단 =====
 let PENDING = [];
+let staggerPeople = false;
 async function loadMembers() { try { const all = await call('admin_members'); MEMBERS = all.filter(m => m.status !== 'pending'); PENDING = all.filter(m => m.status === 'pending').sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); renderReq(); renderPeople(); renderFest(); renderAdmins() } catch (e) { fail(e) } }
 function renderReq() {
   $('#reqBox').classList.toggle('hide', !PENDING.length); $('#reqN').textContent = PENDING.length + '명';
@@ -191,7 +193,9 @@ function renderPeople() {
   const ps = MEMBERS.filter(p => !q || p.name.includes(q)).sort(so === 'name' ? (a, b) => a.name.localeCompare(b.name, 'ko') : (a, b) => b.balance - a.balance || a.name.localeCompare(b.name, 'ko'));
   if (!MEMBERS.length) { $('#pList').innerHTML = '<div class="empty"><b>아직 명단이 비어 있어요</b>회원가입 신청이 오면 위에서 승인해 주세요.</div>'; return }
   if (!ps.length) { $('#pList').innerHTML = '<p class="muted">찾는 사람이 없어요.</p>'; return }
-  $('#pList').innerHTML = ps.map(p => `<div class="row">
+  const stg = staggerPeople; staggerPeople = false;
+  $('#pList').classList.toggle('stg', stg);
+  $('#pList').innerHTML = ps.map((p, i) => `<div class="row" style="--i:${Math.min(i, 14)}">
     ${selMode ? `<input type="checkbox" class="ck" data-ck="${esc(p.id)}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택">` : ''}
     <div class="nm" data-open="${esc(p.id)}"><b>${esc(p.name)}</b>${p.role === 'admin' ? '<span class="tag ad">관리자</span>' : ''}${p.has_pin ? '' : '<span class="tag np">번호 없음</span>'}</div>
     <div class="bal"><span class="coin">T</span>${num(p.balance)}</div>
