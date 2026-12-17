@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261217220436';
+const VER = '20261217220936';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -82,7 +82,7 @@ function setAMode(m) {
   $('#aErr').textContent = '';
 }
 $$('.seg button').forEach(b => b.onclick = () => setAMode(b.dataset.m));
-['#aPin', '#aPin2', '#ePin', '#renPin'].forEach(s => $(s).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4) }));
+['#aPin', '#aPin2', '#ePin', '#renPin', '#pOld', '#pNew', '#pNew2'].forEach(s => $(s).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4) }));
 $('#aForm').onsubmit = async e => {
   e.preventDefault();
   const name = $('#aName').value.trim(), pin = $('#aPin').value;
@@ -104,13 +104,13 @@ async function signOut() { if (!await ask('로그아웃', '이 기기에서 로�
 function showAuth() { $('#app').classList.add('hide'); $('#auth').classList.remove('hide'); menuOpen(false); stopScan() }
 
 // ===== 메뉴 / 화면 이동 =====
-const TITLES = { mail: '우편함', people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
+const TITLES = { account: '내 통장', mail: '우편함', people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
 let UNREAD = 0;
 const ADMIN_ONLY = ['people', 'fest', 'events', 'admins'];
 function buildMenu() {
   const items = isAdmin()
-    ? [['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
-    : [['mail', '우편함', '공지 확인'], ['logs', '내 기록', '내가 받고 쓴 달란트']];
+    ? [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
+    : [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['mail', '우편함', '공지 확인']];
   $('#menuList').innerHTML = items.map(([t, a, b]) => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + '<hr><button data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
 }
 const menuOpen = o => { $('#menu').classList.toggle('hide', !o); $('#menuBtn').setAttribute('aria-expanded', o); $('#menuBtn').setAttribute('aria-label', o ? '메뉴 닫기' : '메뉴 열기') };
@@ -120,7 +120,8 @@ function show(t) {
   $$('#menu [data-t]').forEach(x => x.dataset.t === t ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
   $$('section.tab').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
   $('#secHead').classList.toggle('hide', t === 'home');
-  if (TITLES[t]) $('#secTitle').textContent = t === 'logs' && !isAdmin() ? '내 기록' : TITLES[t];
+  if (t !== 'account') acctId = null;
+  if (TITLES[t]) $('#secTitle').textContent = t === 'logs' && !isAdmin() ? '내 기록' : t === 'account' && acctId ? '통장 보기' : TITLES[t];
   menuOpen(false); if (t !== 'people' && selMode) exitSel(); window.scrollTo(0, 0);
   if (t === 'people') { staggerPeople = true; if (MEMBERS.length) renderPeople() }
   if (t === 'home') ['#stN', '#stT', '#stD', '#stU', '#myBalN'].forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.shape }); // 홈에 올 때마다 0부터 다시 굴러가게
@@ -129,7 +130,7 @@ function show(t) {
 function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
 function goHome() { menuOpen(false); if (tab === 'home') return; if (fromHome) { fromHome = false; history.back() } else location.replace('#') }
 $('#menuBtn').onclick = e => { e.stopPropagation(); menuOpen($('#menu').classList.contains('hide')) };
-$('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.out) { menuOpen(false); signOut() } else nav(b.dataset.t) };
+$('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.out) { menuOpen(false); signOut() } else if (b.dataset.t === 'account' && tab === 'account' && acctId) { acctId = null; menuOpen(false); show('account') } else nav(b.dataset.t) };
 $('#homeBtn').onclick = goHome; $('#backBtn').onclick = goHome;
 document.addEventListener('click', e => { if (!$('#menu').classList.contains('hide') && !e.target.closest('#topbar')) menuOpen(false) });
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (!TITLES[t]) fromHome = false; show(t) });
@@ -143,6 +144,7 @@ function load(t) {
   if (t === 'events') return loadEvents();
   if (t === 'admins') return loadMembers();
   if (t === 'mail') return loadMail();
+  if (t === 'account') return loadAccount();
 }
 const fail = e => toast(e.message || '문제가 생겼어요');
 
@@ -170,6 +172,7 @@ function renderMe() {
   $('#homeT').textContent = isAdmin() ? '달란트 현황' : `${ME.name}님의 달란트`;
 }
 $('#pendBar').onclick = () => nav('people');
+$('#myBal').onclick = () => { acctId = null; nav('account') };
 $('#mailBar').onclick = () => { openAfter = +$('#mailBar').dataset.id; mTab = 'in'; nav('mail') };
 $('#evRefresh').onclick = () => { loadHome(); toast('새로고침했어요') };
 
@@ -231,7 +234,7 @@ function openGive(ids) {
   $('#gTitle').textContent = one ? p.name : gTargets.length + '명에게';
   $('#gSub').textContent = one ? (p.role === 'admin' ? '관리자' : '') : gTargets.map(id => byId(id).name).slice(0, 6).join(', ') + (gTargets.length > 6 ? ' 외' : '');
   $('#gBal').innerHTML = one ? `<span class="coin">T</span>${num(p.balance)}` : '';
-  $('#gEdit').classList.toggle('hide', !one); $('#gEdit').open = false;
+  $('#gEdit').classList.toggle('hide', !one); $('#gEdit').open = false; $('#gAcct').classList.toggle('hide', !one);
   if (one) { $('#eName').value = p.name; $('#ePin').value = '' }
   $('#gAmt').value = ''; $('#gReason').value = '';
   $('#giveOv').classList.remove('hide'); setTimeout(() => $('#gAmt').focus(), 60);
@@ -337,6 +340,53 @@ async function loadWelcome() { try { const w = await call('admin_get_welcome'); 
 function prevWelcome() { const r = v => v.split('{이름}').join('김하늘'); $('#wPrevT').textContent = r($('#wTitle').value); $('#wPrevB').textContent = r($('#wBody').value) }
 $('#wTitle').oninput = prevWelcome; $('#wBody').oninput = prevWelcome;
 $('#wForm').onsubmit = async e => { e.preventDefault(); try { await call('admin_set_welcome', { p_title: $('#wTitle').value.trim(), p_body: $('#wBody').value.trim() }); toast('환영 메시지를 저장했어요. 다음 가입자부터 적용돼요') } catch (err) { fail(err) } };
+
+// ===== 내 통장 =====
+let acctId = null, ACC = null, acFilter = 'all';
+const TYPEINFO = { give: ['선생님 지급', '#1f9d6b', '＋'], event: ['이벤트 QR', '#6a3fe0', '▣'], use: ['잔치 사용', '#f08c2e', '🛍'], take: ['차감', '#c2324a', '−'] };
+const dayLabel = t => { const d = new Date(t), n = new Date(), y = new Date(); y.setDate(n.getDate() - 1);
+  if (d.toDateString() === n.toDateString()) return '오늘'; if (d.toDateString() === y.toDateString()) return '어제';
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})` + (d.getFullYear() !== n.getFullYear() ? ` ${d.getFullYear()}` : '') };
+async function loadAccount() {
+  try {
+    ACC = await call('my_account', acctId ? { p_member: acctId } : {}); const a = ACC, m = a.me, self = m.self;
+    $('#secTitle').textContent = self ? '내 통장' : `${m.name}님 통장`;
+    $('#acLabel').textContent = self ? '지금 내 달란트' : '지금 달란트'; $('#acWho').textContent = m.name + (m.role === 'admin' ? ' · 관리자' : '');
+    const big = $('#acBal'); delete big.dataset.v; delete big.dataset.shape; roll(big, m.balance);
+    $('#acMIn').textContent = '+' + num(a.sum.month_in); $('#acMOut').textContent = '−' + num(a.sum.month_out);
+    $('#acAll').textContent = `지금까지 받은 달란트 +${num(a.sum.all_in)} · 쓴 달란트 −${num(a.sum.all_out)}`;
+    const bt = a.by_type || {}, keys = ['give', 'event', 'use', 'take'].filter(k => bt[k] && bt[k].amount > 0), tot = keys.reduce((x, k) => x + bt[k].amount, 0);
+    $('#acStack').innerHTML = tot ? keys.map(k => `<i style="width:${bt[k].amount / tot * 100}%;background:${TYPEINFO[k][1]}" title="${TYPEINFO[k][0]}"></i>`).join('') : '';
+    $('#acLegend').innerHTML = tot ? keys.map(k => `<span><em style="background:${TYPEINFO[k][1]}"></em>${TYPEINFO[k][0]} <b>${num(bt[k].amount)}</b> (${num(bt[k].count)}번)</span>`).join('') : '<span>아직 받거나 쓴 달란트가 없어요.</span>';
+    $('#acTop').innerHTML = (a.top || []).length ? '<div class="muted" style="margin-top:4px">많이 받은 이유 TOP 3</div>' + a.top.map((t, i) => `<div class="topr"><span class="rk">${i + 1}</span><span class="nm2">${esc(t.reason)}</span><span class="ct">${num(t.count)}번</span><span class="am">+${num(t.amount)}</span></div>`).join('') : '';
+    renderTx();
+    $('#acEv').innerHTML = a.events.length ? a.events.map(e => `<div class="row"><div class="nm" style="cursor:default"><b>${esc(e.title)}</b><div class="muted">${fmtD(e.at)}</div></div><b style="color:var(--priInk)">+${num(e.reward)}</b></div>`).join('') : '<div class="empty"><b>아직 참여한 이벤트가 없어요</b>QR을 찍으면 여기에 모여요.</div>';
+    $('#acInfoT').textContent = self ? '내 정보' : '정보';
+    const jd = new Date(m.created_at);
+    $('#acInfo').innerHTML = `<div class="r"><span>이름</span><b>${esc(m.name)}</b></div><div class="r"><span>가입일</span><b>${jd.getFullYear()}년 ${jd.getMonth() + 1}월 ${jd.getDate()}일</b></div><div class="r"><span>구분</span><b>${m.role === 'admin' ? '관리자' : '회원'}</b></div>`;
+    $('#pinBox').classList.toggle('hide', !self); $('#pinBox').open = false;
+  } catch (e) { fail(e) }
+}
+async function refreshAccount() { try { const a = await call('my_account', acctId ? { p_member: acctId } : {}); ACC = a; roll($('#acBal'), a.me.balance); $('#acMIn').textContent = '+' + num(a.sum.month_in); $('#acMOut').textContent = '−' + num(a.sum.month_out); renderTx() } catch (e) {} }
+function renderTx() {
+  if (!ACC) return;
+  const L = ACC.logs.filter(l => acFilter === 'all' || (acFilter === 'in' && l.delta > 0) || (acFilter === 'out' && l.delta < 0) || (acFilter === 'event' && l.type === 'event'));
+  if (!L.length) { $('#acTx').innerHTML = '<div class="empty"><b>내역이 없어요</b>달란트를 받거나 쓰면 여기에 남아요.</div>'; return }
+  let last = '', h = '';
+  for (const l of L) {
+    const dl = dayLabel(l.at); if (dl !== last) { h += `<div class="dgrp">${dl}</div>`; last = dl }
+    const ti = TYPEINFO[l.type] || ['', '#999', '•'];
+    h += `<div class="tx"><span class="ti ${l.type}">${ti[2]}</span><span class="tm"><b>${esc(l.reason || ti[0])}</b><small>${ti[0]} · ${new Date(l.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}${l.admin ? ' · ' + esc(l.admin) : ''}</small></span><span class="tr"><b class="${l.delta > 0 ? 'plusT' : 'minusT'}">${l.delta > 0 ? '+' : '−'}${num(Math.abs(l.delta))}</b><small>잔액 ${num(l.after)}</small></span></div>`;
+  }
+  $('#acTx').innerHTML = h;
+}
+$$('.ftabs [data-f]').forEach(b => b.onclick = () => { acFilter = b.dataset.f; $$('.ftabs [data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderTx() });
+$('#pinForm').onsubmit = async e => {
+  e.preventDefault(); const o = $('#pOld').value, n1 = $('#pNew').value, n2 = $('#pNew2').value;
+  if (!/^\d{4}$/.test(o)) return toast('지금 번호 4자리를 입력해 주세요'); if (!/^\d{4}$/.test(n1)) return toast('새 번호는 숫자 4자리예요'); if (n1 !== n2) return toast('새 번호 두 개가 달라요');
+  try { await call('change_pin', { p_old: o, p_new: n1 }); $('#pOld').value = $('#pNew').value = $('#pNew2').value = ''; $('#pinBox').open = false; toast('번호를 바꿨어요. 다음 로그인부터 새 번호를 써요') } catch (err) { fail(err) }
+};
+$('#gAcct').onclick = () => { const id = gTargets[0]; closeGive(); acctId = id; nav('account') };
 
 // ===== 이름 수정 =====
 let renId = null;
@@ -512,6 +562,7 @@ function refreshNow() {
   if (tab === 'home') return;
   if (tab === 'mail') { call('mailbox').then(r => { INBOX = r; renderIn(); setUnread(INBOX.filter(n => !n.read).length) }).catch(() => {}); if (mTab === 'sent') loadSent(); return }
   if (tab === 'fest') { loadMembers(); if (ts.has('items')) loadItems(); return }
+  if (tab === 'account') { refreshAccount(); return }
   load(tab);
 }
 function onChange(t) { rtTables.add(t || ''); clearTimeout(rtTimer); rtTimer = setTimeout(refreshNow, 500) }
