@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261217231643';
+const VER = '20261218010749';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -167,7 +167,7 @@ window.addEventListener('hashchange', () => {
     show(t);
   }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); $('#noteOv').classList.add('hide'); $('#composeOv').classList.add('hide'); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); $('#rateOv').classList.add('hide'); $('#ratingsOv').classList.add('hide'); $('#noteOv').classList.add('hide'); $('#composeOv').classList.add('hide'); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
 
 function load(t) {
   if (t === 'home') return loadHome();
@@ -190,11 +190,11 @@ async function loadHome() {
     $('#mailBar').classList.toggle('hide', !UNREAD || !lt); if (lt) { $('#mailTitle').textContent = lt.title; $('#mailN').textContent = UNREAD; $('#mailBar').dataset.id = lt.id }
     const pn = h.stats ? h.stats.pending || 0 : 0; $('#pendBar').classList.toggle('hide', !pn); $('#pendN').textContent = pn;
     if (h.stats) { roll($('#stN'), h.stats.n); roll($('#stT'), h.stats.total); roll($('#stD'), h.stats.given); roll($('#stU'), h.stats.used) }
-    const ev = h.events || [];
+    const ev = h.events || []; HOMEEV = ev;
     $('#homeEvents').innerHTML = ev.length ? ev.map(e => `<div class="ev${e.claimed ? ' done' : ''}">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></div>
-      <div class="t"><b>${esc(e.title)}</b><small>${esc(e.ends_at ? fmtD(e.ends_at) + '까지' : '기간 제한 없음')}</small></div>
-      <div class="rw">${e.claimed ? '받음 ✓' : '+' + num(e.reward)}</div></div>`).join('')
+      <div class="t"><b>${esc(e.title)}</b>${ratingLine(e.rating)}<small>${esc(e.ends_at ? fmtD(e.ends_at) + '까지' : '기간 제한 없음')}</small></div>
+      <div style="display:grid;gap:6px;justify-items:end"><div class="rw">${e.claimed ? '받음 ✓' : '+' + num(e.reward)}</div>${e.claimed ? `<button class="myr" data-rate="${e.id}">${e.mine != null ? '내 별점 ' + (+e.mine).toFixed(1) : '평가하기'}</button>` : ''}</div></div>`).join('')
       : '<div class="none"><b>지금 진행 중인 이벤트가 없어요</b>새 이벤트가 열리면 여기에 보여요.</div>';
   } catch (e) { fail(e) }
 }
@@ -393,7 +393,7 @@ async function loadAccount() {
     $('#acLegend').innerHTML = tot ? keys.map(k => `<span><em style="background:${TYPEINFO[k][1]}"></em>${TYPEINFO[k][0]} <b>${num(bt[k].amount)}</b> (${num(bt[k].count)}번)</span>`).join('') : '<span>아직 받거나 쓴 달란트가 없어요.</span>';
     $('#acTop').innerHTML = (a.top || []).length ? '<div class="muted" style="margin-top:4px">많이 받은 이유 TOP 3</div>' + a.top.map((t, i) => `<div class="topr"><span class="rk">${i + 1}</span><span class="nm2">${esc(t.reason)}</span><span class="ct">${num(t.count)}번</span><span class="am">+${num(t.amount)}</span></div>`).join('') : '';
     renderTx();
-    $('#acEv').innerHTML = a.events.length ? a.events.map(e => `<div class="row"><div class="nm" style="cursor:default"><b>${esc(e.title)}</b><div class="muted">${fmtD(e.at)}</div></div><b style="color:var(--priInk)">+${num(e.reward)}</b></div>`).join('') : '<div class="empty"><b>아직 참여한 이벤트가 없어요</b>QR을 찍으면 여기에 모여요.</div>';
+    $('#acEv').innerHTML = a.events.length ? a.events.map(e => `<div class="row"><div class="nm" style="cursor:default"><b>${esc(e.title)}</b><div class="muted">${fmtD(e.at)}</div>${ratingLine(e.rating)}</div><div style="display:grid;gap:6px;justify-items:end"><b style="color:var(--priInk)">+${num(e.reward)}</b>${self ? `<button class="myr" data-rate="${e.id}">${e.mine != null ? '내 별점 ' + (+e.mine).toFixed(1) : '평가하기'}</button>` : ''}</div></div>`).join('') : '<div class="empty"><b>아직 참여한 이벤트가 없어요</b>QR을 찍으면 여기에 모여요.</div>';
     $('#acInfoT').textContent = self ? '내 정보' : '정보';
     const jd = new Date(m.created_at);
     $('#acInfo').innerHTML = `<div class="r"><span>이름</span><b>${esc(m.name)}</b></div><div class="r"><span>가입일</span><b>${jd.getFullYear()}년 ${jd.getMonth() + 1}월 ${jd.getDate()}일</b></div><div class="r"><span>구분</span><b>${m.role === 'admin' ? '관리자' : '회원'}</b></div>`;
@@ -496,8 +496,8 @@ async function loadEvents() { try { EVENTS = await call('admin_events'); renderE
 function evState(e) { const n = Date.now(); if (!e.active) return ['off', '꺼짐']; if (e.starts_at && new Date(e.starts_at) > n) return ['wait', '시작 전']; if (e.ends_at && new Date(e.ends_at) <= n) return ['off', '끝남']; return ['on', '진행 중'] }
 function renderEvents() {
   $('#evList').innerHTML = EVENTS.length ? EVENTS.map(e => { const [c, t] = evState(e); return `<div class="evAdmin">
-    <div class="top"><div><b>${esc(e.title)}</b><div class="muted">+${num(e.reward)} 달란트 · ${esc(period(e))}</div><div class="muted">받은 사람 ${num(e.claims)}명</div></div><span class="st ${c}">${t}</span></div>
-    <div class="acts"><button class="sec" data-qr="${e.id}">QR 보기 · 인쇄</button><button class="ghost" data-cl="${e.id}">받은 사람</button><button class="ghost" data-tg="${e.id}">${e.active ? '끄기' : '켜기'}</button><button class="ghost" data-ed="${e.id}">수정</button><button class="ghost danger" data-rm="${e.id}">삭제</button></div></div>` }).join('')
+    <div class="top"><div><b>${esc(e.title)}</b><div class="muted">+${num(e.reward)} 달란트 · ${esc(period(e))}</div><div class="muted">받은 사람 ${num(e.claims)}명</div>${ratingLine(e.rating)}</div><span class="st ${c}">${t}</span></div>
+    <div class="acts"><button class="sec" data-qr="${e.id}">QR 보기 · 인쇄</button><button class="ghost" data-cl="${e.id}">받은 사람</button><button class="ghost" data-rt="${e.id}">평점 보기</button><button class="ghost" data-tg="${e.id}">${e.active ? '끄기' : '켜기'}</button><button class="ghost" data-ed="${e.id}">수정</button><button class="ghost danger" data-rm="${e.id}">삭제</button></div></div>` }).join('')
     : '<div class="empty"><b>아직 이벤트가 없어요</b>위에서 첫 이벤트를 만들어 보세요.</div>';
 }
 function resetEvForm() { editEv = null; $('#evForm').reset(); $('#evFormT').textContent = '+ 새 이벤트 만들기'; $('#evSave').textContent = '이벤트 만들기'; $('#evCancel').classList.add('hide') }
@@ -509,7 +509,8 @@ $('#evForm').onsubmit = async e => {
   try { await call('admin_save_event', { p_id: editEv, p_title: t, p_reward: r, p_starts: s, p_ends: en, p_active: true }); toast(editEv ? '수정했어요' : '이벤트를 만들었어요. QR을 인쇄해 보세요'); resetEvForm(); loadEvents() } catch (err) { fail(err) }
 };
 $('#evList').onclick = async e => {
-  const b = e.target.closest('button'); if (!b) return; const id = +(b.dataset.qr || b.dataset.cl || b.dataset.tg || b.dataset.ed || b.dataset.rm); const ev = EVENTS.find(x => x.id === id); if (!ev) return;
+  const b = e.target.closest('button'); if (!b) return; const id = +(b.dataset.qr || b.dataset.cl || b.dataset.tg || b.dataset.ed || b.dataset.rm || b.dataset.rt); const ev = EVENTS.find(x => x.id === id); if (!ev) return;
+  if (b.dataset.rt) return openRatings(ev);
   if (b.dataset.qr) return openPoster(ev);
   if (b.dataset.cl) { try { const cs = await call('admin_event_claims', { p_id: id }); $('#cTitle').textContent = `${ev.title} · ${cs.length}명`; $('#cList').innerHTML = cs.length ? cs.map(c => `<div class="row"><div class="nm"><b>${esc(c.name)}</b></div><span class="muted">${fmtT(c.at)}</span></div>`).join('') : '<p class="muted">아직 받은 사람이 없어요.</p>'; $('#claimsOv').classList.remove('hide') } catch (err) { fail(err) } return }
   if (b.dataset.tg) { try { await call('admin_toggle_event', { p_id: id, p_active: !ev.active }); loadEvents() } catch (err) { fail(err) } return }
@@ -575,8 +576,8 @@ $('#scanBtn').onclick = startScan; $('#scanClose').onclick = stopScan;
 async function claim(code) {
   try {
     const r = await call('claim_event', { p_code: code });
-    $('#resBody').innerHTML = `<div class="badge ok">+${num(r.reward)}</div><h2>달란트를 받았어요!</h2><p class="muted" style="margin:0">${esc(r.title)}</p><p style="margin:4px 0 0;font-weight:600">지금 내 달란트 <span style="color:var(--priInk)">${num(r.balance)}</span></p>`;
     if (ME) { ME.balance = r.balance; renderMe() }
+    openRate({ id: r.id, title: r.title, mine: r.mine }, r); loadHome(); return;
   } catch (e) {
     $('#resBody').innerHTML = `<div class="badge no">!</div><h2>받지 못했어요</h2><p class="muted" style="margin:0">${esc(e.message)}</p>`;
   }
@@ -616,7 +617,7 @@ async function checkVersion() {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
     const v = (await r.json()).v;
     if (v && v !== VER) {
-      const busy = !$('#giveOv').classList.contains('hide') || !$('#scanOv').classList.contains('hide') || !$('#renOv').classList.contains('hide') || !$('#composeOv').classList.contains('hide') || document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+      const busy = !$('#giveOv').classList.contains('hide') || !$('#scanOv').classList.contains('hide') || !$('#renOv').classList.contains('hide') || !$('#composeOv').classList.contains('hide') || !$('#rateOv').classList.contains('hide') || document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
       if (busy) return; // 입력 중이면 다음에
       location.replace(location.pathname + '?u=' + v + location.hash);
     }
@@ -624,6 +625,63 @@ async function checkVersion() {
 }
 setInterval(() => { if (!document.hidden) checkVersion() }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion() });
+
+// ===== 이벤트 별점 =====
+let HOMEEV = [];
+const STAR_P = 'M12 2.6l2.85 5.95 6.55.85-4.8 4.55 1.25 6.5L12 17.25 6.15 20.45l1.25-6.5-4.8-4.55 6.55-.85z';
+function starsHTML(v, z) {
+  let h = '';
+  for (let i = 1; i <= 5; i++) {
+    const f = Math.max(0, Math.min(1, v - (i - 1)));
+    h += `<span class="s"><svg width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_P}" fill="#e4e1ee"/></svg><span class="f" style="width:${f * 100}%"><svg width="${z}" height="${z}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_P}" fill="#f5b82e" stroke="#e0a118" stroke-width=".8" stroke-linejoin="round"/></svg></span></span>`;
+  }
+  return h;
+}
+function ratingLine(r) {
+  if (!r || !+r.cnt) return '<div class="evr">아직 평가가 없어요</div>';
+  return `<div class="evr"><span class="stv" aria-label="평균 별점 ${(+r.avg).toFixed(1)}점">${starsHTML(+r.avg, 13)}</span><b>${(+r.avg).toFixed(1)}</b> · ${num(r.cnt)}명 평가</div>`;
+}
+let rateEv = null, rateV = 0;
+function drawRate() { $('#rateStars').innerHTML = starsHTML(rateV, 32); $('#rateVal').textContent = rateV ? rateV.toFixed(1) : '–'; $('#rateCap').setAttribute('aria-valuenow', rateV || 0) }
+function openRate(ev, claimed) {
+  rateEv = ev; rateV = ev.mine != null ? +ev.mine : 0; $('#rateCmt').value = '';
+  $('#rateHead').innerHTML = claimed
+    ? `<div class="badge">+${num(claimed.reward)}</div><h2 style="font-size:22px">달란트를 받았어요!</h2><p class="muted" style="margin:0">${esc(ev.title)} · 지금 내 달란트 <b style="color:var(--priInk)">${num(claimed.balance)}</b></p>`
+    : `<h2 style="font-size:20px">${esc(ev.title)}</h2>`;
+  $('#rateSave').textContent = ev.mine != null ? '별점 바꾸기' : '별점 남기기';
+  $('#rateLater').textContent = claimed ? '나중에 할게요' : '닫기';
+  drawRate(); $('#rateOv').classList.remove('hide');
+}
+const closeRate = () => $('#rateOv').classList.add('hide');
+function pickRate(x) { const r = $('#rateStars').getBoundingClientRect(); rateV = Math.max(.5, Math.min(5, Math.ceil(((x - r.left) / r.width) * 10) / 2)); drawRate() }
+let rateDown = false;
+$('#rateCap').addEventListener('pointerdown', e => { rateDown = true; pickRate(e.clientX) });
+window.addEventListener('pointermove', e => { if (rateDown) pickRate(e.clientX) });
+window.addEventListener('pointerup', () => rateDown = false);
+$('#rateCap').addEventListener('keydown', e => { if (e.key === 'ArrowRight') { rateV = Math.min(5, (rateV || 0) + .5); drawRate() } if (e.key === 'ArrowLeft') { rateV = Math.max(.5, (rateV || 1) - .5); drawRate() } });
+$('#rateLater').onclick = closeRate; $('#rateOv').onclick = e => { if (e.target.id === 'rateOv') closeRate() };
+$('#rateSave').onclick = async () => {
+  if (!rateV) return toast('별을 눌러 별점을 골라 주세요');
+  $('#rateSave').disabled = true;
+  try { await call('rate_event', { p_event: rateEv.id, p_score: rateV, p_comment: $('#rateCmt').value.trim() }); toast(`별점 ${rateV.toFixed(1)}점을 남겼어요`); closeRate(); loadHome(); if (tab === 'account') loadAccount() }
+  catch (e) { fail(e) } finally { $('#rateSave').disabled = false }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rate]'); if (!b) return;
+  const id = +b.dataset.rate, ev = HOMEEV.find(x => x.id === id) || (ACC && ACC.events.find(x => x.id === id));
+  if (ev) openRate(ev, null);
+});
+async function openRatings(ev) {
+  try {
+    const r = await call('admin_event_ratings', { p_event: ev.id }), cnt = +r.cnt || 0;
+    $('#rtT').textContent = ev.title; $('#rtAvg').textContent = cnt ? (+r.avg).toFixed(1) : '–'; $('#rtStars').innerHTML = starsHTML(cnt ? +r.avg : 0, 20);
+    $('#rtCnt').textContent = `참여 ${num(r.claims)}명 중 ${num(cnt)}명 평가`;
+    $('#rtDist').innerHTML = [5, 4, 3, 2, 1].map(k => { const n = +(r.dist && r.dist[k]) || 0; return `<div class="dr"><span>${k}점</span><span class="dbar"><i style="width:${cnt ? n / cnt * 100 : 0}%"></i></span><span>${n}</span></div>` }).join('');
+    $('#rtCm').innerHTML = (r.comments || []).length ? r.comments.map(c => `<div class="cm"><span class="sm">★ ${(+c.score).toFixed(1)}</span><span>${esc(c.comment)}</span></div>`).join('') : '<p class="muted" style="margin:0">아직 후기가 없어요.</p>';
+    $('#ratingsOv').classList.remove('hide');
+  } catch (e) { fail(e) }
+}
+$('#rtClose').onclick = () => $('#ratingsOv').classList.add('hide'); $('#ratingsOv').onclick = e => { if (e.target.id === 'ratingsOv') $('#ratingsOv').classList.add('hide') };
 
 // ===== 시작 =====
 let rtStarted = false;
