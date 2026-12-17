@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261217230119';
+const VER = '20261217231643';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -376,7 +376,7 @@ $('#wForm').onsubmit = async e => { e.preventDefault(); try { await call('admin_
 
 // ===== 내 통장 =====
 let acctId = null, ACC = null, acFilter = 'all';
-const TYPEINFO = { give: ['선생님 지급', '#a8d94a', '＋'], event: ['이벤트 QR', '#5b2eff', '▣'], use: ['잔치 사용', '#f08c2e', '🛍'], take: ['차감', '#c2324a', '−'] };
+const TYPEINFO = { give: ['관리자 지급', '#a8d94a', '＋'], event: ['이벤트 QR', '#5b2eff', '▣'], use: ['잔치 사용', '#f08c2e', '🛍'], take: ['차감', '#c2324a', '−'] };
 const dayLabel = t => { const d = new Date(t), n = new Date(), y = new Date(); y.setDate(n.getDate() - 1);
   if (d.toDateString() === n.toDateString()) return '오늘'; if (d.toDateString() === y.toDateString()) return '어제';
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})` + (d.getFullYear() !== n.getFullYear() ? ` ${d.getFullYear()}` : '') };
