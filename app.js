@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261218010749';
+const VER = '20261218013043';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -122,7 +122,7 @@ const ADMIN_ONLY = ['people', 'fest', 'events', 'admins'];
 function buildMenu() {
   const items = isAdmin()
     ? [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
-    : [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['mail', '우편함', '공지 확인']];
+    : [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['pay', '결제 QR', '잔치 때 보여 주기'], ['mail', '우편함', '공지 확인']];
   $('#menuList').innerHTML = items.map(([t, a, b]) => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + '<hr><button data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
 }
 const menuOpen = o => { $('#menu').classList.toggle('hide', !o); $('#menuBtn').setAttribute('aria-expanded', o); $('#menuBtn').setAttribute('aria-label', o ? '메뉴 닫기' : '메뉴 열기') };
@@ -143,7 +143,7 @@ function show(t) {
 function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
 function goHome() { menuOpen(false); if (tab === 'home') return; if (fromHome) { fromHome = false; history.back() } else location.replace('#') }
 $('#menuBtn').onclick = e => { e.stopPropagation(); menuOpen($('#menu').classList.contains('hide')) };
-$('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.out) { menuOpen(false); signOut() } else if (b.dataset.t === 'account' && tab === 'account' && acctId) { acctId = null; menuOpen(false); show('account') } else nav(b.dataset.t) };
+$('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t === 'pay') { menuOpen(false); openPayQR(); return } if (b.dataset.out) { menuOpen(false); signOut() } else if (b.dataset.t === 'account' && tab === 'account' && acctId) { acctId = null; menuOpen(false); show('account') } else nav(b.dataset.t) };
 $('#homeBtn').onclick = goHome; $('#backBtn').onclick = goHome;
 document.addEventListener('click', e => { if (!$('#menu').classList.contains('hide') && !e.target.closest('#topbar')) menuOpen(false) });
 // 홈 ↔ 내 통장: 보라색 카드가 그대로 커지고 작아지는 공유 요소 전환
@@ -167,7 +167,7 @@ window.addEventListener('hashchange', () => {
     show(t);
   }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); $('#rateOv').classList.add('hide'); $('#ratingsOv').classList.add('hide'); $('#noteOv').classList.add('hide'); $('#composeOv').classList.add('hide'); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); if (PQ) closePayQR(); $('#rateOv').classList.add('hide'); $('#ratingsOv').classList.add('hide'); $('#noteOv').classList.add('hide'); $('#composeOv').classList.add('hide'); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
 
 function load(t) {
   if (t === 'home') return loadHome();
@@ -540,19 +540,21 @@ $('#adAdd').onclick = () => { const id = $('#adPick').value; if (!id) return toa
 $('#adList').onclick = async e => { const rn = e.target.closest('[data-ren]'); if (rn) return openRename(rn.dataset.ren); const b = e.target.closest('[data-unad]'); if (!b) return; const m = byId(b.dataset.unad); if (await ask('관리자 해제', `${m.name}님을 일반 회원으로 바꿀까요?`, '해제')) setRole(m.id, 'member') };
 
 // ===== QR 스캔 / 받기 =====
-let stream = null, scanning = false, detector = null;
+let stream = null, scanning = false, detector = null, scanMode = 'event';
 function codeFrom(text) {
   if (!text) return null; text = text.trim();
   try { const u = new URL(text); const c = u.searchParams.get('ev'); if (c) return c } catch (e) {}
   return /^[0-9a-f]{18}$/i.test(text) ? text : null;
 }
-async function startScan() {
+async function startScan(mode) {
+  scanMode = mode === 'pay' ? 'pay' : 'event';
+  $('#scanOv h2').textContent = scanMode === 'pay' ? '손님의 결제 QR을 비춰 주세요' : 'QR을 네모 안에 맞춰 주세요';
   $('#scanOv').classList.remove('hide'); $('#scanMsg').textContent = '카메라를 켜는 중…';
   try {
-    if ('BarcodeDetector' in window) { try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) detector = new BarcodeDetector({ formats: ['qr_code'] }) } catch (e) {} }
+    if ('BarcodeDetector' in window) { try { const f = await BarcodeDetector.getSupportedFormats(); const want = ['qr_code', 'code_128'].filter(x => f.includes(x)); detector = want.length ? new BarcodeDetector({ formats: want }) : null } catch (e) {} }
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
     const v = $('#video'); v.srcObject = stream; await v.play();
-    $('#scanMsg').textContent = 'QR을 비추면 자동으로 읽어요'; scanning = true; tick();
+    $('#scanMsg').textContent = scanMode === 'pay' ? 'QR이나 바코드를 비추면 자동으로 읽어요' : 'QR을 비추면 자동으로 읽어요'; scanning = true; tick();
   } catch (e) { $('#scanMsg').textContent = '카메라를 켤 수 없어요. 카메라 권한을 허용하거나 아래 ‘사진으로 찍어서 올리기’를 눌러 주세요.' }
 }
 function stopScan() { scanning = false; if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null } $('#scanOv').classList.add('hide') }
@@ -564,15 +566,20 @@ async function decodeSource(src, w, h) {
 }
 async function tick() {
   if (!scanning) return; const v = $('#video');
-  if (v.readyState >= 2) { const t = await decodeSource(v, v.videoWidth, v.videoHeight); if (t) { const c = codeFrom(t); if (c) { stopScan(); return claim(c) } $('#scanMsg').textContent = '달란트 은행 QR이 아니에요' } }
+  if (v.readyState >= 2) { const t = await decodeSource(v, v.videoWidth, v.videoHeight); if (t) { if (handleScanned(t)) return; $('#scanMsg').textContent = scanMode === 'pay' ? '결제 QR이 아니에요' : '달란트 은행 QR이 아니에요' } }
   setTimeout(() => requestAnimationFrame(tick), 120);
 }
 $('#scanFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const bmp = await createImageBitmap(f); const t = await decodeSource(bmp, bmp.width, bmp.height); const c = codeFrom(t); if (c) { stopScan(); claim(c) } else $('#scanMsg').textContent = '사진에서 QR을 찾지 못했어요. 더 가까이, 밝은 곳에서 찍어 주세요.' }
+  try { const bmp = await createImageBitmap(f); const t = await decodeSource(bmp, bmp.width, bmp.height); if (!handleScanned(t)) $('#scanMsg').textContent = '사진에서 QR을 찾지 못했어요. 더 가까이, 밝은 곳에서 찍어 주세요.' }
   catch (err) { $('#scanMsg').textContent = '사진을 읽지 못했어요' }
 };
-$('#scanBtn').onclick = startScan; $('#scanClose').onclick = stopScan;
+$('#scanBtn').onclick = () => startScan('event'); $('#scanClose').onclick = stopScan;
+function handleScanned(t) {
+  if (!t) return false;
+  if (scanMode === 'pay') { const d = String(t).replace(/\D/g, ''); if (d.length === 16) { stopScan(); payLookup(d); return true } return false }
+  const c = codeFrom(t); if (c) { stopScan(); claim(c); return true } return false;
+}
 async function claim(code) {
   try {
     const r = await call('claim_event', { p_code: code });
@@ -617,7 +624,7 @@ async function checkVersion() {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
     const v = (await r.json()).v;
     if (v && v !== VER) {
-      const busy = !$('#giveOv').classList.contains('hide') || !$('#scanOv').classList.contains('hide') || !$('#renOv').classList.contains('hide') || !$('#composeOv').classList.contains('hide') || !$('#rateOv').classList.contains('hide') || document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+      const busy = !$('#giveOv').classList.contains('hide') || !$('#scanOv').classList.contains('hide') || !$('#renOv').classList.contains('hide') || !$('#composeOv').classList.contains('hide') || !$('#rateOv').classList.contains('hide') || !$('#payQrOv').classList.contains('hide') || !$('#payOv').classList.contains('hide') || document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
       if (busy) return; // 입력 중이면 다음에
       location.replace(location.pathname + '?u=' + v + location.hash);
     }
@@ -683,10 +690,127 @@ async function openRatings(ev) {
 }
 $('#rtClose').onclick = () => $('#ratingsOv').classList.add('hide'); $('#ratingsOv').onclick = e => { if (e.target.id === 'ratingsOv') $('#ratingsOv').classList.add('hide') };
 
+// ===== 결제 QR (회원) =====
+let PQ = null, pqTick = null, pqPoll = null, pqBusy = false;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const fmtCode = c => c.replace(/(\d{4})(?=\d)/g, '$1 ');
+function drawPayCode(code) {
+  if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(code); q.make(); $('#qrImg').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }) }
+  else $('#qrImg').innerHTML = '<p class="muted" style="font-size:13px">QR을 불러오지 못했어요. 아래 코드를 보여 주세요.</p>';
+  const bar = $('#pqBar');
+  if (window.JsBarcode) { try { JsBarcode(bar, code, { format: 'CODE128', displayValue: false, height: 48, margin: 0, width: 2, background: 'transparent', lineColor: '#16122a' }); const w = bar.getAttribute('width'), h = bar.getAttribute('height'); bar.setAttribute('viewBox', `0 0 ${parseFloat(w)} ${parseFloat(h)}`); bar.setAttribute('preserveAspectRatio', 'none'); bar.removeAttribute('width'); bar.removeAttribute('height') } catch (e) { bar.innerHTML = '' } }
+  $('#pqCode').textContent = fmtCode(code);
+}
+async function fetchPayCode() {
+  const r = await call('issue_pay_code');
+  return { code: r.code, exp: Date.now() + (new Date(r.expires_at) - new Date(r.server_now)), name: r.name, balance: r.balance };
+}
+function applyPayCode(c) {
+  PQ = c; drawPayCode(c.code); $('#pqName').textContent = c.name; roll($('#pqBal'), c.balance);
+}
+function pqTimer() {
+  if (!PQ) return;
+  const left = Math.max(0, PQ.exp - Date.now()), m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
+  if (!pqBusy) $('#pqTime').textContent = `한 번 쓰면 새 QR로 바뀌어요 · ${m}:${String(sec).padStart(2, '0')} 후 자동 교체`;
+  $('#pqProg').style.width = (left / 300000 * 100) + '%';
+  if (left <= 0 && !pqBusy) { pqBusy = true; fetchPayCode().then(applyPayCode).catch(fail).finally(() => pqBusy = false) }
+}
+async function pqCheck() {
+  if (!PQ || pqBusy || document.hidden) return;
+  try { const st = await call('pay_code_status', { p_code: PQ.code }); if (st.state === 'used' && !pqBusy) payMorph(st) } catch (e) {}
+}
+async function openPayQR() {
+  const m = $('#qrm'); m.className = 'qrm'; $('#pqDone').classList.add('hide'); $('#pqMain').classList.remove('hide');
+  $('#qrImg').innerHTML = ''; $('#pqCode').textContent = '–'; $('#pqTime').textContent = '새 QR을 받는 중…';
+  $('#payQrOv').classList.remove('hide');
+  try { applyPayCode(await fetchPayCode()) } catch (e) { fail(e); return }
+  clearInterval(pqTick); clearInterval(pqPoll); pqTick = setInterval(pqTimer, 1000); pqTimer(); pqPoll = setInterval(pqCheck, 2500);
+}
+function closePayQR() { clearInterval(pqTick); clearInterval(pqPoll); PQ = null; $('#payQrOv').classList.add('hide'); if (tab === 'home') loadHome() }
+// 결제되는 순간: QR 네모 → 라임 동그라미 → 체크 → 다시 네모로 커지며 새 QR
+async function payMorph(st) {
+  pqBusy = true; const m = $('#qrm'); const next = fetchPayCode().catch(() => null);
+  m.classList.add('shrink'); await wait(250);
+  m.classList.add('circle'); await wait(380);
+  m.classList.add('tick', 'pop'); try { navigator.vibrate && navigator.vibrate(60) } catch (e) {}
+  $('#pqMain').classList.add('hide'); $('#pqDone').classList.remove('hide'); $('#pqDone').classList.remove('pqUp'); void $('#pqDone').offsetWidth; $('#pqDone').classList.add('pqUp');
+  $('#pqDoneT').textContent = `−${num(st.amount)} 달란트 결제 완료`; $('#pqDoneS').textContent = `${st.summary || '잔치 결제'} · 남은 잔액 ${num(st.after)}`;
+  $('#pqTime').textContent = '결제가 끝났어요'; roll($('#pqBal'), st.after); if (ME) { ME.balance = st.after; renderMe() }
+  await wait(1300);
+  const n = await next;
+  if (n) applyPayCode(n); else { $('#pqTime').textContent = '새 QR을 받지 못했어요. 닫고 다시 열어 주세요' }
+  m.classList.remove('tick', 'pop'); await wait(60); m.classList.remove('circle'); await wait(380);
+  m.classList.remove('shrink'); m.classList.add('grow'); setTimeout(() => m.classList.remove('grow'), 400);
+  $('#pqDoneT').textContent = '새 QR이 준비됐어요'; $('#pqDoneS').textContent = '다음 구매 때 이 QR을 보여 주세요';
+  pqBusy = false; pqTimer();
+  setTimeout(() => { if (!pqBusy && PQ) { $('#pqDone').classList.add('hide'); $('#pqMain').classList.remove('hide') } }, 2200);
+}
+$('#payBtn').onclick = openPayQR; $('#pqClose').onclick = closePayQR;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && PQ) { pqCheck(); pqTimer() } });
+
+// ===== 잔치 결제 (관리자) =====
+let PAY = null, PSEL = {}, payReq = null;
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16) }));
+async function payLookup(code) {
+  try {
+    const [r] = await Promise.all([call('admin_pay_lookup', { p_code: code }), ITEMS.length ? null : loadItems()]);
+    PAY = r; PSEL = {}; payReq = uuid(); $('#payCustom').value = '';
+    $('#payName').textContent = r.name; $('#payBal').textContent = num(r.balance); setToday(r.today);
+    $('#payForm').classList.remove('hide'); $('#payRcpt').classList.add('hide'); $('#payBtnMain').className = 'mbtn';
+    renderPay(); $('#payOv').classList.remove('hide');
+  } catch (e) {
+    if (await ask('결제할 수 없어요', e.message, '다시 찍기')) startScan('pay');
+  }
+}
+function setToday(t) { if (t) $('#payToday').textContent = `오늘 ${num(t.count)}건 · ${num(t.sum)} 달란트` }
+function payTotal() { return ITEMS.reduce((x, i) => x + (PSEL[i.id] || 0) * i.price, 0) + (parseInt($('#payCustom').value) || 0) }
+function paySummary() {
+  const parts = ITEMS.filter(i => PSEL[i.id]).map(i => `${i.name} ×${PSEL[i.id]}`); const c = parseInt($('#payCustom').value) || 0;
+  if (c) parts.push(`직접 입력 ${c}`); return parts.join(', ') || '잔치 결제';
+}
+function renderPay() {
+  if (!PAY) return;
+  $('#payItems').innerHTML = ITEMS.length ? ITEMS.map(i => { const q = PSEL[i.id] || 0; return `<button class="pit${q ? ' on' : ''}" data-pi="${i.id}"><span class="nm3">${esc(i.name)}${q ? `<span class="qq">${q}</span>` : ''}</span><span style="display:flex;align-items:center;gap:6px">${q ? `<span class="mn" data-pm="${i.id}" role="button" aria-label="${esc(i.name)} 하나 빼기">−</span>` : ''}<span class="pr">${num(i.price)}</span></span></button>` }).join('') : '<p class="muted" style="grid-column:1/-1;margin:0">상품이 없어요. 아래에 금액을 직접 입력해 주세요.</p>';
+  const t = payTotal(), after = PAY.balance - t;
+  $('#payTotal').textContent = t ? '−' + num(t) : '0';
+  $('#payAfter').textContent = t > PAY.balance ? `잔액이 ${num(t - PAY.balance)} 부족해요` : `결제 후 잔액 ${num(after)}`;
+  $('#payAfter').style.color = t > PAY.balance ? 'var(--neg)' : '';
+  $('#payLbl').textContent = !t ? '상품을 골라 주세요' : t > PAY.balance ? '잔액이 부족해요' : `${PAY.name}님 ${num(t)} 달란트 결제`;
+}
+$('#payItems').onclick = e => {
+  const mn = e.target.closest('[data-pm]'); if (mn) { e.stopPropagation(); const id = mn.dataset.pm; PSEL[id] = Math.max(0, (PSEL[id] || 0) - 1); renderPay(); return }
+  const b = e.target.closest('[data-pi]'); if (b) { const id = b.dataset.pi; PSEL[id] = (PSEL[id] || 0) + 1; renderPay() }
+};
+$('#payCustom').oninput = renderPay;
+$('#payBtnMain').onclick = async () => {
+  const btn = $('#payBtnMain'); if (btn.classList.contains('busy') || btn.classList.contains('ok')) return;
+  const t = payTotal();
+  if (!t) return toast('상품을 고르거나 금액을 입력해 주세요');
+  if (t > PAY.balance) { btn.classList.add('err'); setTimeout(() => btn.classList.remove('err'), 900); return toast(`잔액이 부족해요 (잔액 ${num(PAY.balance)})`) }
+  btn.classList.add('busy');
+  try {
+    const r = await call('admin_pay', { p_code: PAY.code, p_amount: t, p_summary: paySummary(), p_req: payReq });
+    btn.classList.remove('busy'); btn.classList.add('ok'); try { navigator.vibrate && navigator.vibrate(60) } catch (e) {}
+    $('#rcName').textContent = r.name; $('#rcItems').textContent = r.summary; $('#rcAmt').textContent = '−' + num(r.amount); $('#rcAfter').textContent = num(r.after); setToday(r.today);
+    await wait(700);
+    const swap = () => { $('#payForm').classList.add('hide'); $('#payRcpt').classList.remove('hide') };
+    if (document.startViewTransition && !reduceMotion) document.startViewTransition(swap); else swap();
+    if (tab === 'fest') loadMembers();
+  } catch (e) {
+    btn.classList.remove('busy'); btn.classList.add('err'); toast(e.message); setTimeout(() => btn.classList.remove('err'), 900);
+  }
+};
+const closePay = () => { $('#payOv').classList.add('hide'); PAY = null };
+$('#payCancel').onclick = () => { closePay(); startScan('pay') };
+$('#rcNext').onclick = () => { closePay(); startScan('pay') };
+$('#rcClose').onclick = () => { closePay(); setTimeout(() => $('#payCodeIn').focus(), 50) };
+$('#payScanBtn').onclick = () => startScan('pay');
+$('#payCodeForm').onsubmit = e => { e.preventDefault(); const d = $('#payCodeIn').value.replace(/\D/g, ''); $('#payCodeIn').value = ''; if (d.length !== 16) return toast('코드 16자리를 확인해 주세요'); payLookup(d) };
+
 // ===== 시작 =====
 let rtStarted = false;
 function enterApp(msg) {
-  if (!rtStarted) { rtStarted = true; startRealtime() }
+  if (!rtStarted && isAdmin()) { rtStarted = true; startRealtime() } // 실시간은 관리자만 (회원은 열 때·돌아올 때·30초마다 새로고침)
   $('#auth').classList.add('hide'); $('#app').classList.remove('hide');
   renderMe(); buildMenu(); show(location.hash.slice(1)); if (msg) toast(msg);
   const p = ls.get(PEND); if (p) { ls.set(PEND, null); setTimeout(() => claim(p), 300) }

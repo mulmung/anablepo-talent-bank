@@ -173,6 +173,7 @@ section.tab{padding:18px 0}
     <div class="stat"><b id="stU">0</b><span>오늘 사용</span></div>
   </div>
   <button class="pendBar hide" id="pendBar"><span>가입 승인 대기 <b id="pendN">0</b>명</span><span>확인하기 ›</span></button>
+  <div class="payRow"><button class="payBtn" id="payBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>결제 QR 보여 주기</button></div>
   <button class="myBal" id="myBal" aria-label="내 통장 보기"><div><small>내 달란트</small><b id="myBalN">0</b></div><span class="mbR"><span id="myName"></span><span class="mbGo">내 통장 보기 ›</span></span></button>
   <button class="mailBar hide" id="mailBar"><span class="mi">✉</span><span class="mt"><small>새 편지 <b id="mailN">0</b>통</small><b id="mailTitle"></b></span><span class="ar">›</span></button>
   <div class="evHead"><h3>진행 중인 이벤트</h3><button class="muted" id="evRefresh" style="min-height:36px;padding:0 8px">새로고침</button></div>
@@ -241,6 +242,9 @@ details.box .in{display:grid;gap:8px;padding-bottom:14px}
 h3.s{font-size:16px;margin:18px 0 10px}
 </style>
 <section class="tab hide" id="t-fest">
+  <button class="pri" id="payScanBtn" style="width:100%;min-height:58px;font-size:17px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg>QR로 결제하기</button>
+  <form id="payCodeForm" style="display:flex;gap:8px;margin:10px 0 6px"><input id="payCodeIn" inputmode="numeric" autocomplete="off" placeholder="바코드 스캐너로 찍거나 코드 16자리 입력"><button class="ghost" style="flex:none">확인</button></form>
+  <p class="muted" style="margin:0 0 18px;font-size:13px">QR이 없는 사람은 아래에서 이름으로 찾아 결제해요.</p>
   <input id="fSearch" type="search" placeholder="잔치에 온 사람 이름 검색" style="margin-bottom:10px">
   <div class="chips" id="fPick"></div>
   <div id="fPicked" class="hide"><div><span class="muted">지금 쓰는 사람</span><h2 id="fName"></h2></div><div class="big" id="fBal">0</div></div>
@@ -587,6 +591,112 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
   </div>
 </div>
 
+<style>
+.payRow{margin-top:14px}
+.payBtn{width:100%;min-height:52px;border-radius:14px;background:var(--lime);color:var(--limeInk);display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:800}
+.payRow + .myBal{margin-top:10px}
+#payQrOv .sheet{gap:10px;padding-bottom:30px}
+.pqHead{display:flex;align-items:center;gap:8px}
+.pqHead h2{font-size:20px;flex:1}
+.once{font-size:12px;font-weight:800;background:var(--lime);color:var(--limeInk);border-radius:99px;padding:4px 10px}
+.qrStage{height:250px;display:grid;place-items:center}
+.qrm{width:232px;height:232px;border-radius:22px;border:3px solid var(--pri);background:#fff;display:grid;place-items:center;position:relative;transition:width .38s cubic-bezier(.3,.9,.3,1),height .38s cubic-bezier(.3,.9,.3,1),border-radius .38s cubic-bezier(.3,.9,.3,1),background-color .3s,border-color .3s}
+.qrm .qrimg{width:200px;height:200px;display:grid;place-items:center;transition:transform .25s ease-in,opacity .25s ease-in}
+.qrm .qrimg svg,.qrm .qrimg img{width:100%;height:100%;image-rendering:pixelated}
+.qrm .chk{position:absolute;inset:0;display:grid;place-items:center;opacity:0}
+.qrm .chk path{stroke-dasharray:40;stroke-dashoffset:40;transition:stroke-dashoffset .3s ease-out}
+.qrm.shrink .qrimg{transform:scale(.55);opacity:0}
+.qrm.circle{width:104px;height:104px;border-radius:52px;background:var(--lime);border-color:var(--lime)}
+.qrm.circle.tick .chk{opacity:1}
+.qrm.circle.tick .chk path{stroke-dashoffset:0}
+.qrm.pop{animation:pop .42s cubic-bezier(.3,1.6,.5,1)}
+.qrm.grow .qrimg{animation:qrIn .35s ease-out}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes qrIn{from{transform:scale(.7);opacity:0}}
+.pqBar{width:100%;height:48px;display:block}
+.pqCode{text-align:center;font-family:ui-monospace,Menlo,monospace;font-size:14px;letter-spacing:3px;color:var(--mute)}
+.pqWho{display:flex;justify-content:space-between;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px}
+.pqWho b.n{font-size:20px;color:var(--priInk);font-variant-numeric:tabular-nums}
+.pqWho b.n .od,.pqWho b.n .od span,.pqWho b.n .ods{font-size:inherit;color:inherit;font-weight:inherit}
+.pqTime{text-align:center;font-size:13px;color:var(--mute)}
+.pqProg{height:4px;border-radius:99px;background:var(--soft);overflow:hidden}
+.pqProg i{display:block;height:100%;background:var(--pri);width:100%}
+.pqDone{text-align:center;display:grid;gap:2px}
+.pqDone b{font-size:24px;font-weight:800}
+.pqDone span{font-size:14px;color:var(--mute)}
+.pqUp{animation:vtIn .35s cubic-bezier(.2,.85,.2,1) both}
+/* 관리자 결제 */
+.pcust{background:var(--pri);color:#fff;border-radius:16px;padding:16px 18px;display:flex;justify-content:space-between;align-items:flex-end}
+.pcust small{font-size:12px;opacity:.75;display:block}
+.pcust b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.pitems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pit{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#fff;min-height:54px;text-align:left}
+.pit.on{border:2px solid var(--pri);background:var(--tint);padding:11px}
+.pit .nm3{font-weight:600;font-size:14px}
+.pit .qq{font-size:11px;font-weight:800;background:var(--pri);color:#fff;border-radius:99px;padding:1px 7px;margin-left:4px}
+.pit .pr{font-weight:800;font-variant-numeric:tabular-nums}
+.pit .mn{min-height:28px;width:28px;padding:0;border-radius:50%;background:#fff;border:1px solid var(--line);font-weight:800;color:var(--mute)}
+.psum{display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px dashed var(--line);color:var(--mute);font-size:14px}
+.psum b{font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+.mwrap{height:56px;display:grid;place-items:center}
+.mbtn{width:100%;height:56px;border-radius:14px;background:var(--pri);color:#fff;font-size:16px;font-weight:800;position:relative;overflow:hidden;transition:width .32s cubic-bezier(.3,.9,.3,1),border-radius .32s cubic-bezier(.3,.9,.3,1),background-color .25s;padding:0}
+.mbtn .lbl{transition:opacity .15s}
+.mbtn.busy,.mbtn.ok,.mbtn.err{width:56px;border-radius:28px}
+.mbtn.busy .lbl,.mbtn.ok .lbl,.mbtn.err .lbl{opacity:0}
+.mbtn.busy::after{content:"";position:absolute;inset:14px;border-radius:50%;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .7s linear infinite}
+.mbtn.ok{background:var(--lime)}
+.mbtn.err{background:var(--neg);animation:shake .4s}
+.mbtn .ic2{position:absolute;inset:0;display:grid;place-items:center;opacity:0}
+.mbtn.ok .ic2.okI,.mbtn.err .ic2.errI{opacity:1}
+.mbtn .okI path{stroke-dasharray:40;stroke-dashoffset:40;transition:stroke-dashoffset .3s .1s ease-out}
+.mbtn.ok .okI path{stroke-dashoffset:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.rcpt{display:grid;gap:12px;text-align:center}
+.rcIcon{width:72px;height:72px;border-radius:50%;background:var(--lime);display:grid;place-items:center;margin:0 auto}
+.rcBox{background:var(--soft);border-radius:14px;padding:14px 16px;display:grid;gap:8px;text-align:left;font-size:15px}
+.rcBox div{display:flex;justify-content:space-between;gap:10px}
+.rcBox span{color:var(--mute)}
+#payBtnMain,.rcIcon{view-transition-name:paychk}
+</style>
+<div class="ov hide" id="payQrOv">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pqT">
+    <div class="pqHead"><h2 id="pqT">결제 QR</h2><span class="once">1회용</span></div>
+    <div class="qrStage"><div class="qrm" id="qrm"><div class="qrimg" id="qrImg"></div><div class="chk"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#24330a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div></div></div>
+    <div id="pqMain">
+      <svg class="pqBar" id="pqBar" aria-hidden="true"></svg>
+      <div class="pqCode" id="pqCode">–</div>
+    </div>
+    <div class="pqDone hide" id="pqDone"><b id="pqDoneT"></b><span id="pqDoneS"></span></div>
+    <div class="pqWho"><span id="pqName"></span><span class="muted">잔액 <b class="n" id="pqBal">0</b></span></div>
+    <div class="pqTime" id="pqTime">새 QR을 받는 중…</div>
+    <div class="pqProg"><i id="pqProg"></i></div>
+    <button class="ghost" id="pqClose">닫기</button>
+  </div>
+</div>
+
+<div class="ov hide" id="payOv">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="잔치 결제">
+    <div id="payForm" style="display:grid;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">잔치 결제</b><span class="muted" id="payToday"></span></div>
+      <div class="pcust"><div><small>손님</small><b id="payName"></b></div><div style="text-align:right"><small>지금 잔액</small><b id="payBal">0</b></div></div>
+      <div class="pitems" id="payItems"></div>
+      <input id="payCustom" type="number" min="0" inputmode="numeric" placeholder="직접 입력 (달란트)">
+      <div class="psum"><span id="payAfter">결제 후 잔액</span><span>합계 <b id="payTotal">0</b></span></div>
+      <div class="mwrap"><button class="mbtn" id="payBtnMain"><span class="lbl" id="payLbl">결제</span><span class="ic2 okI"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#24330a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ic2 errI" style="font-size:26px;color:#fff">!</span></button></div>
+      <button class="ghost" id="payCancel">취소하고 다시 찍기</button>
+    </div>
+    <div id="payRcpt" class="rcpt hide">
+      <div class="rcIcon"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#24330a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <b style="font-size:22px">결제 완료</b>
+      <div class="rcBox"><div><span>손님</span><b id="rcName"></b></div><div><span>상품</span><span id="rcItems" style="color:var(--ink);text-align:right"></span></div><div><span>사용</span><b id="rcAmt" style="color:var(--neg)"></b></div><div><span>남은 잔액</span><b id="rcAfter" style="color:var(--priInk)"></b></div></div>
+      <button class="pri big2" id="rcNext" style="display:flex;align-items:center;justify-content:center;gap:8px">다음 손님 스캔</button>
+      <button class="ghost" id="rcClose">닫기</button>
+      <p class="muted" style="margin:0;font-size:12.5px">사용한 QR은 다시 찍으면 “이미 사용된 QR이에요”가 떠요.</p>
+    </div>
+  </div>
+</div>
+
 <div class="ov hide" id="posterOv">
   <div class="sheet">
     <div class="poster">
@@ -648,7 +758,8 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-<script src="app.js?v=20261218010749" defer></script>
+<script src="app.js?v=20261218013043" defer></script>
 </body>
 </html>
