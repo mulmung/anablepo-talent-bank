@@ -198,8 +198,10 @@ section.tab{padding:18px 0}
 .bal .coin{font-size:.55em}
 .q{background:var(--tint);color:var(--priInk);padding:0 14px;min-width:56px}
 .ed{border:1px solid var(--line);background:#fff;padding:0 12px;color:var(--mute)}.q:hover{background:var(--pri);color:#fff}
-@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-#pList.stg .row{animation:rise .42s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 45ms)}
+@keyframes rise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+#pList .rv{opacity:0;transform:translateY(28px)}
+#pList .rv.in{animation:rise .65s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){#pList .rv{opacity:1;transform:none}}
 .ck{width:24px;height:24px;min-height:0;accent-color:var(--pri)}
 .empty{text-align:center;padding:40px 16px;color:var(--mute);border:1px dashed var(--line);border-radius:14px;background:var(--soft)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
@@ -760,6 +762,6 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-<script src="app.js?v=20261218013043" defer></script>
+<script src="app.js?v=20261218091811" defer></script>
 </body>
 </html>

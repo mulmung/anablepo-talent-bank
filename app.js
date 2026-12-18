@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261218013043';
+const VER = '20261218091811';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -231,13 +231,26 @@ function renderPeople() {
   if (!MEMBERS.length) { $('#pList').innerHTML = '<div class="empty"><b>아직 명단이 비어 있어요</b>회원가입 신청이 오면 위에서 승인해 주세요.</div>'; return }
   if (!ps.length) { $('#pList').innerHTML = '<p class="muted">찾는 사람이 없어요.</p>'; return }
   const stg = staggerPeople; staggerPeople = false;
-  $('#pList').classList.toggle('stg', stg);
-  $('#pList').innerHTML = ps.map((p, i) => `<div class="row" style="--i:${Math.min(i, 14)}">
+  $('#pList').innerHTML = ps.map(p => `<div class="row${stg ? ' rv' : ''}">
     ${selMode ? `<input type="checkbox" class="ck" data-ck="${esc(p.id)}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택">` : ''}
     <div class="nm" data-open="${esc(p.id)}"><b>${esc(p.name)}</b>${p.role === 'admin' ? '<span class="tag ad">관리자</span>' : ''}${p.has_pin ? '' : '<span class="tag np">번호 없음</span>'}</div>
-    <div class="bal"><span class="coin">T</span>${num(p.balance)}</div>
+    <div class="bal"><span class="coin">T</span><b class="bn" data-n="${p.balance}">${stg ? '0' : num(p.balance)}</b></div>
     ${selMode ? '' : `<button class="ed" data-ren="${esc(p.id)}" aria-label="${esc(p.name)} 이름 수정">수정</button><button class="q" data-q="${esc(p.id)}">지급</button>`}</div>`).join('');
   $('#bulkN').textContent = sel.size + '명 선택';
+  if (stg) revealRows();
+}
+// 스태거드 스크롤: 줄이 화면에 들어올 때마다 차례로 올라오고, 달란트 숫자가 0부터 굴러가요
+let pObs = null;
+function revealRows() {
+  if (pObs) pObs.disconnect();
+  const rows = $$('#pList .rv');
+  const show = (el, k) => { el.style.animationDelay = k * 110 + 'ms'; el.classList.add('in'); const b = el.querySelector('.bn'); setTimeout(() => b && roll(b, +b.dataset.n), k * 110 + 180) };
+  if (!('IntersectionObserver' in window) || reduceMotion) { rows.forEach(r => { r.classList.add('in'); const b = r.querySelector('.bn'); if (b) b.textContent = num(+b.dataset.n) }); return }
+  pObs = new IntersectionObserver(ents => {
+    ents.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+      .forEach((e, k) => { pObs.unobserve(e.target); show(e.target, k) });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.15 });
+  rows.forEach(r => pObs.observe(r));
 }
 $('#pSearch').oninput = renderPeople; $('#pSort').onchange = renderPeople;
 $('#pList').onclick = e => {
