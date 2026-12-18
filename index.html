@@ -86,13 +86,29 @@ label.f{display:grid;gap:6px;font-size:14px;font-weight:600}
 #menuBtn[aria-expanded=true] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
 #meChip{font-size:13px;font-weight:600;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:6px 12px;white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
 #meChip b{color:var(--priInk)}
-#menu{position:absolute;left:0;right:0;top:100%;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 18px 32px rgba(30,15,70,.08)}
-#menu .wrap{display:grid;gap:2px;padding-block:8px 12px}
-#menu button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;min-height:56px;padding:8px 14px;border-left:3px solid transparent;border-radius:0 10px 10px 0}
-#menu button small{font-size:13px;color:var(--mute);font-weight:400}
-#menu button:hover{background:var(--soft)}
-#menu button[aria-current=page]{color:var(--priInk);background:var(--tint);border-left-color:var(--pri)}
-#menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+#menuDim{position:fixed;inset:0;background:rgba(16,10,32,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .28s}
+#menuDim.open{opacity:1;pointer-events:auto}
+#menu{position:fixed;top:0;left:0;bottom:0;width:min(84vw,320px);background:#fff;z-index:41;transform:translateX(-102%);transition:transform .34s cubic-bezier(.2,.85,.2,1);box-shadow:12px 0 40px rgba(30,15,70,.18);display:flex;flex-direction:column;border-radius:0 22px 22px 0;overflow:hidden;visibility:hidden}
+#menu.open{transform:none;visibility:visible}
+#menu.closing{visibility:visible}
+.dHead{background:var(--pri);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 20px 20px;display:grid;gap:14px}
+.dHead .row1{display:flex;align-items:center;gap:10px}
+.dHead .lg{width:36px;height:36px;border-radius:11px;background:#fff;color:var(--pri);display:grid;place-items:center;font-weight:900}
+.dHead .lg span{color:var(--pri)}
+.dHead b.t{font-size:17px;flex:1}
+.dHead .x{width:40px;min-height:40px;padding:0;border-radius:50%;color:#fff;background:rgba(255,255,255,.14);font-size:20px}
+.dMe{background:rgba(255,255,255,.12);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+.dMe small{display:block;font-size:12px;opacity:.75}
+.dMe b{font-size:16px}
+.dMe .bl{font-size:20px;font-weight:800;color:var(--lime);font-variant-numeric:tabular-nums}
+#menuList{flex:1;overflow:auto;display:grid;align-content:start;gap:2px;padding:10px 10px calc(16px + env(safe-area-inset-bottom))}
+#menu button.mi{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;min-height:58px;padding:8px 14px;border-radius:12px;width:100%}
+#menu button.mi small{font-size:13px;color:var(--mute);font-weight:400}
+#menu button.mi:hover{background:var(--soft)}
+#menu button.mi[aria-current=page]{color:var(--priInk);background:var(--tint)}
+#menu hr{border:0;border-top:1px solid var(--line);margin:8px 6px}
+#menu.open #menuList .mi{animation:dIn .38s cubic-bezier(.2,.85,.2,1) both}
+@keyframes dIn{from{opacity:0;transform:translateX(-16px)}}
 header{padding:20px 0 0}
 .sh{display:flex;align-items:center;gap:6px}
 .sh h2{font-size:24px}
@@ -105,7 +121,15 @@ section.tab{padding:18px 0}
   <h1><button id="homeBtn" aria-label="홈으로"><span class="coin">T</span>아나블레포 달란트 은행</button></h1>
   <span id="meChip"></span>
 </div>
-<div id="menu" class="hide"><div class="wrap" id="menuList"></div></div></div>
+</div>
+<div id="menuDim"></div>
+<nav id="menu" aria-label="메뉴" aria-hidden="true">
+  <div class="dHead">
+    <div class="row1"><span class="lg">T</span><b class="t">아나블레포 달란트 은행</b><button class="x" id="menuX" aria-label="메뉴 닫기">✕</button></div>
+    <div class="dMe"><div><small>로그인한 사람</small><b id="dName"></b></div><div style="text-align:right"><small>내 달란트</small><span class="bl" id="dBal">0</span></div></div>
+  </div>
+  <div id="menuList"></div>
+</nav>
 <header id="secHead" class="hide"><div class="wrap sh"><button id="backBtn" aria-label="뒤로 가기 (홈으로)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h2 id="secTitle"></h2></div></header>
 
 <main class="wrap">
@@ -762,6 +786,6 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-<script src="app.js?v=20261218091811" defer></script>
+<script src="app.js?v=20261218094010" defer></script>
 </body>
 </html>

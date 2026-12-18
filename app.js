@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261218091811';
+const VER = '20261218094010';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -123,9 +123,19 @@ function buildMenu() {
   const items = isAdmin()
     ? [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
     : [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['pay', '결제 QR', '잔치 때 보여 주기'], ['mail', '우편함', '공지 확인']];
-  $('#menuList').innerHTML = items.map(([t, a, b]) => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + '<hr><button data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
+  $('#menuList').innerHTML = items.map(([t, a, b]) => `<button class="mi" data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + '<hr><button class="mi" data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
 }
-const menuOpen = o => { $('#menu').classList.toggle('hide', !o); $('#menuBtn').setAttribute('aria-expanded', o); $('#menuBtn').setAttribute('aria-label', o ? '메뉴 닫기' : '메뉴 열기') };
+// 왼쪽에서 밀려 나오는 드로어 메뉴
+const isMenuOpen = () => $('#menu').classList.contains('open');
+const menuOpen = o => {
+  const m = $('#menu'); if (o === isMenuOpen()) return;
+  if (o && ME) { $('#dName').textContent = ME.name + (isAdmin() ? ' · 관리자' : ''); $('#dBal').textContent = num(ME.balance) }
+  m.classList.toggle('open', o); $('#menuDim').classList.toggle('open', o); m.setAttribute('aria-hidden', !o);
+  if (!o) { m.classList.add('closing'); setTimeout(() => m.classList.remove('closing'), 360) }
+  $('#menuBtn').setAttribute('aria-expanded', o); $('#menuBtn').setAttribute('aria-label', o ? '메뉴 닫기' : '메뉴 열기');
+  document.body.style.overflow = o ? 'hidden' : '';
+  if (o) $$('#menuList .mi').forEach((b, i) => b.style.animationDelay = (60 + i * 35) + 'ms');
+};
 let keepCard = false;
 function show(t) {
   if (!TITLES[t] || (!isAdmin() && ADMIN_ONLY.includes(t))) t = 'home';
@@ -142,10 +152,12 @@ function show(t) {
 }
 function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
 function goHome() { menuOpen(false); if (tab === 'home') return; if (fromHome) { fromHome = false; history.back() } else location.replace('#') }
-$('#menuBtn').onclick = e => { e.stopPropagation(); menuOpen($('#menu').classList.contains('hide')) };
+$('#menuBtn').onclick = e => { e.stopPropagation(); menuOpen(!isMenuOpen()) };
+$('#menuX').onclick = () => menuOpen(false); $('#menuDim').onclick = () => menuOpen(false);
+{ let sx = null; const d = $('#menu'); d.addEventListener('touchstart', e => { sx = e.touches[0].clientX }, { passive: true }); d.addEventListener('touchmove', e => { if (sx != null && e.touches[0].clientX - sx < -60) { sx = null; menuOpen(false) } }, { passive: true }); d.addEventListener('touchend', () => sx = null) } // 왼쪽으로 밀면 닫기
 $('#menuList').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t === 'pay') { menuOpen(false); openPayQR(); return } if (b.dataset.out) { menuOpen(false); signOut() } else if (b.dataset.t === 'account' && tab === 'account' && acctId) { acctId = null; menuOpen(false); show('account') } else nav(b.dataset.t) };
 $('#homeBtn').onclick = goHome; $('#backBtn').onclick = goHome;
-document.addEventListener('click', e => { if (!$('#menu').classList.contains('hide') && !e.target.closest('#topbar')) menuOpen(false) });
+
 // 홈 ↔ 내 통장: 보라색 카드가 그대로 커지고 작아지는 공유 요소 전환
 function prefillAccount() {
   if (acctId || !ME) return;
