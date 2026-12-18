@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261218094010';
+const VER = '20261218094737';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -246,7 +246,7 @@ function renderPeople() {
   $('#pList').innerHTML = ps.map(p => `<div class="row${stg ? ' rv' : ''}">
     ${selMode ? `<input type="checkbox" class="ck" data-ck="${esc(p.id)}"${sel.has(p.id) ? ' checked' : ''} aria-label="${esc(p.name)} 선택">` : ''}
     <div class="nm" data-open="${esc(p.id)}"><b>${esc(p.name)}</b>${p.role === 'admin' ? '<span class="tag ad">관리자</span>' : ''}${p.has_pin ? '' : '<span class="tag np">번호 없음</span>'}</div>
-    <div class="bal"><span class="coin">T</span><b class="bn" data-n="${p.balance}">${stg ? '0' : num(p.balance)}</b></div>
+    <div class="bal"><span class="coin">T</span><b class="bn" data-id="${esc(p.id)}" data-n="${p.balance}">${stg ? '0' : num(p.balance)}</b></div>
     ${selMode ? '' : `<button class="ed" data-ren="${esc(p.id)}" aria-label="${esc(p.name)} 이름 수정">수정</button><button class="q" data-q="${esc(p.id)}">지급</button>`}</div>`).join('');
   $('#bulkN').textContent = sel.size + '명 선택';
   if (stg) revealRows();
@@ -295,20 +295,57 @@ function openGive(ids) {
   $('#gEdit').classList.toggle('hide', !one); $('#gEdit').open = false; $('#gAcct').classList.toggle('hide', !one);
   if (one) { $('#eName').value = p.name; $('#ePin').value = '' }
   $('#gAmt').value = ''; $('#gReason').value = '';
+  gStep(1); $('#cfGo').className = 'mbtn';
   $('#giveOv').classList.remove('hide'); setTimeout(() => $('#gAmt').focus(), 60);
 }
-const closeGive = () => $('#giveOv').classList.add('hide');
-async function doGive(sign) {
-  const a = parseInt($('#gAmt').value); if (!(a > 0)) { $('#gAmt').focus(); return toast('달란트 수를 입력해 주세요') }
-  $('#gGive').disabled = $('#gTake').disabled = true;
-  try {
-    const c = await call('admin_adjust', { p_ids: gTargets, p_delta: sign * a, p_type: sign > 0 ? 'give' : 'take', p_reason: $('#gReason').value.trim() });
-    toast(`${c > 1 ? c + '명에게 ' : ''}${a} 달란트 ${sign > 0 ? '지급' : '차감'}했어요`); closeGive(); if (selMode) exitSel(); loadMembers();
-  } catch (e) { fail(e) } finally { $('#gGive').disabled = $('#gTake').disabled = false }
+function gStep(n, back) {
+  const s1 = $('#gStep1'), s2 = $('#gStep2'), on = n === 1 ? s1 : s2, off = n === 1 ? s2 : s1;
+  off.classList.add('hide'); on.classList.remove('hide', 'gIn', 'gBk');
+  if (back !== undefined) { void on.offsetWidth; on.classList.add(back ? 'gBk' : 'gIn') }
 }
+const closeGive = () => { $('#giveOv').classList.add('hide'); gStep(1); $('#cfGo').className = 'mbtn'; clearTimeout(gCloseT) };
+let gSign = 1, gAmtN = 0, gCloseT = null, gOld = {};
+// 주기·빼기를 누르면 바로 처리하지 않고 확인 카드로 넘어가요
+function doGive(sign) {
+  const a = parseInt($('#gAmt').value); if (!(a > 0)) { $('#gAmt').focus(); return toast('달란트 수를 입력해 주세요') }
+  gSign = sign; gAmtN = a;
+  const n = gTargets.length, one = n === 1, p = byId(gTargets[0]), give = sign > 0, reason = $('#gReason').value.trim();
+  $('#cfCard').classList.toggle('take', !give); $('#cfDone').classList.add('hide');
+  $('#cfTopT').textContent = (give ? '지급 확인' : '차감 확인') + (one ? '' : ` · ${n}명`);
+  $('#cfWho').textContent = one ? `${p.name}님${give ? '에게' : '에게서'}` : `${n}명${give ? '에게' : '에게서'} 각각`;
+  $('#cfAmt').innerHTML = `${give ? '+' : '−'}${num(a)}<small>달란트</small>`;
+  $('#cfFlow').classList.toggle('hide', !one);
+  if (one) { const nb = p.balance + sign * a; $('#cfOld').textContent = num(p.balance); const el = $('#cfNew'); delete el.dataset.v; delete el.dataset.d; el.textContent = num(nb); $('#cfLab').textContent = '바뀔 잔액' }
+  $('#cfNames').classList.toggle('hide', one); $('#cfTot').classList.toggle('hide', one);
+  if (!one) { const names = gTargets.map(id => byId(id).name); $('#cfNames').innerHTML = names.slice(0, 8).map(x => `<span>${esc(x)}</span>`).join('') + (n > 8 ? `<span>외 ${n - 8}명</span>` : ''); $('#cfTotN').textContent = `${give ? '+' : '−'}${num(a * n)} 달란트` }
+  $('#cfRs').innerHTML = `<span>사유 · ${esc(reason || '사유 없음')}</span>${ME ? `<span>처리 · ${esc(ME.name)}</span>` : ''}`;
+  $('#cfLbl').textContent = one ? `${num(a)} 달란트 ${give ? '주기' : '빼기'}` : `${n}명에게 ${num(a)}씩 ${give ? '주기' : '빼기'}`;
+  $('#cfGo').className = 'mbtn' + (give ? '' : ' t');
+  gStep(2, false);
+}
+$('#cfBack').onclick = $('#cfBack2').onclick = () => { if ($('#cfGo').classList.contains('busy') || $('#cfGo').classList.contains('ok')) return; gStep(1, true); setTimeout(() => $('#gAmt').focus(), 60) };
+$('#cfGo').onclick = async () => {
+  const btn = $('#cfGo'); if (btn.classList.contains('busy') || btn.classList.contains('ok')) return;
+  const give = gSign > 0, ids = [...gTargets]; gOld = {}; ids.forEach(id => { const m = byId(id); if (m) gOld[id] = m.balance });
+  btn.classList.add('busy');
+  try {
+    await call('admin_adjust', { p_ids: ids, p_delta: gSign * gAmtN, p_type: give ? 'give' : 'take', p_reason: $('#gReason').value.trim() });
+    btn.classList.remove('busy'); btn.classList.add('ok'); try { navigator.vibrate && navigator.vibrate(50) } catch (e) {}
+    $('#cfDoneT').textContent = give ? '지급 완료' : '차감 완료'; $('#cfDone').classList.remove('hide');
+    if (ids.length === 1) { $('#cfLab').textContent = '지금 잔액'; const el = $('#cfNew'); el.dataset.v = num(gOld[ids[0]]); el.textContent = num(gOld[ids[0]]); roll(el, gOld[ids[0]] + gSign * gAmtN) }
+    gCloseT = setTimeout(async () => {
+      closeGive(); if (selMode) exitSel();
+      await loadMembers();
+      ids.forEach(id => { const el = document.querySelector(`#pList .bn[data-id="${CSS.escape(id)}"]`), m = byId(id); if (el && m && gOld[id] != null) { el.dataset.v = num(gOld[id]); delete el.dataset.d; el.textContent = num(gOld[id]); roll(el, m.balance) } });
+    }, 1300);
+  } catch (e) {
+    btn.classList.remove('busy'); btn.classList.add('err'); toast(e.message || '문제가 생겼어요'); setTimeout(() => btn.classList.remove('err'), 900);
+  }
+};
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('#giveOv').classList.contains('hide') && !$('#gStep2').classList.contains('hide')) { e.preventDefault(); $('#cfGo').click() } });
 $('#gGive').onclick = () => doGive(1); $('#gTake').onclick = () => doGive(-1);
-$('#gAmt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doGive(1) } };
-$('#gClose').onclick = closeGive; $('#giveOv').onclick = e => { if (e.target.id === 'giveOv') closeGive() };
+$('#gAmt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); doGive(1) } }; // 같은 Enter가 확인까지 눌러 버리지 않게
+$('#gClose').onclick = closeGive; $('#giveOv').onclick = e => { if (e.target.id === 'giveOv' && !$('#cfGo').classList.contains('busy')) closeGive() };
 $('#eSave').onclick = async () => {
   const p = byId(gTargets[0]), n = $('#eName').value.trim(), pin = $('#ePin').value;
   if (!n) return toast('이름을 입력해 주세요'); if (pin && !/^\d{4}$/.test(pin)) return toast('번호는 숫자 4자리예요');

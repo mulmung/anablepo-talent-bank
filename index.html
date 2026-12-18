@@ -528,6 +528,7 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 
 <div class="ov hide" id="giveOv">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+    <div id="gStep1" class="gstep">
     <div style="display:flex;align-items:center;gap:10px">
       <div style="flex:1"><h2 id="gTitle"></h2><div class="muted" id="gSub"></div></div>
       <div class="bal" id="gBal"></div>
@@ -547,8 +548,52 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
       </div>
     </details>
     <button class="ghost" id="gClose">닫기</button>
+    </div>
+    <div id="gStep2" class="gstep hide">
+      <div class="cfTop"><button class="cfBk" id="cfBack" aria-label="수정하기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><span id="cfTopT">지급 확인</span></div>
+      <div class="cfCard" id="cfCard">
+        <div class="cfDone hide" id="cfDone"><span class="okc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#24330a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span id="cfDoneT">지급 완료</span></div>
+        <div class="cfWho" id="cfWho"></div>
+        <div class="cfAmt" id="cfAmt"></div>
+        <div class="cfFlow" id="cfFlow"><span class="o" id="cfOld"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9a97aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b class="n" id="cfNew"></b><span class="lab" id="cfLab">바뀔 잔액</span></div>
+        <div class="cfNames hide" id="cfNames"></div>
+        <div class="cfTot hide" id="cfTot"><span>모두 합쳐서</span><b id="cfTotN"></b></div>
+        <div class="cfRs" id="cfRs"></div>
+      </div>
+      <div class="cfBtns"><button class="ghost cfBack2" id="cfBack2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>수정하기</button><div class="mwrap"><button class="mbtn" id="cfGo"><span class="lbl" id="cfLbl"></span><span class="ic2 okI"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#24330a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ic2 errI" style="font-size:26px;color:#fff">!</span></button></div></div>
+    </div>
   </div>
 </div>
+<style>
+.gstep{display:grid;gap:12px}
+.gIn{animation:gIn .32s cubic-bezier(.2,.85,.2,1) both}.gBk{animation:gBk .32s cubic-bezier(.2,.85,.2,1) both}
+@keyframes gIn{from{opacity:0;transform:translateX(36px)}}@keyframes gBk{from{opacity:0;transform:translateX(-36px)}}
+.cfTop{display:flex;align-items:center;gap:4px;font-size:15px;font-weight:600;color:var(--mute)}
+.cfBk{width:40px;min-height:40px;padding:0;border-radius:50%;margin-left:-8px;display:grid;place-items:center;color:var(--ink)}
+.cfCard{border-radius:18px;padding:20px 18px;display:grid;gap:12px;background:var(--tint);border:1px solid #ded3ff}
+.cfCard.take{background:#fdeef1;border-color:#f7d3da}
+.cfDone{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--ok);animation:gIn .3s both}
+.okc{width:28px;height:28px;border-radius:50%;background:var(--lime);display:grid;place-items:center}
+.cfWho{font-size:15px;color:#3c3654}
+.cfAmt{font-size:42px;font-weight:800;letter-spacing:-.03em;line-height:1.05;color:var(--priInk);font-variant-numeric:tabular-nums}
+.cfAmt small{font-size:18px;margin-left:4px}
+.take .cfAmt{color:var(--neg)}
+.cfFlow{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:12px 14px}
+.cfFlow .o{font-size:15px;color:#9a97aa;text-decoration:line-through;font-variant-numeric:tabular-nums}
+.cfFlow .n{font-size:22px;color:var(--priInk);font-variant-numeric:tabular-nums}
+.take .cfFlow .n{color:var(--neg)}
+.cfFlow .lab{margin-left:auto;font-size:12.5px;color:var(--mute)}
+.cfNames{display:flex;gap:6px;flex-wrap:wrap}
+.cfNames span{font-size:12.5px;background:#fff;border-radius:99px;padding:4px 10px;color:#3c3654}
+.cfTot{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);background:#fff;border-radius:12px;padding:10px 12px}
+.cfTot b{color:var(--priInk);font-size:17px}.take .cfTot b{color:var(--neg)}
+.cfRs{display:flex;gap:6px;flex-wrap:wrap}
+.cfRs span{font-size:12.5px;background:#fff;border-radius:99px;padding:4px 10px;color:#3c3654}
+.cfBtns{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;align-items:center}
+.cfBack2{min-height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:4px}
+.mbtn.t{background:var(--neg)}
+.mbtn.t.ok{background:var(--lime)}
+</style>
 
 <div class="ov hide" id="askOv">
   <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="askT">
@@ -786,6 +831,6 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-<script src="app.js?v=20261218094010" defer></script>
+<script src="app.js?v=20261218094737" defer></script>
 </body>
 </html>
