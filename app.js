@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261221024753';
+const VER = '20261221030951';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -120,18 +120,38 @@ const TITLES = { backup: '백업', bmanage: '주보 관리', me: '내 정보', b
 let UNREAD = 0;
 const ADMIN_ONLY = ['people', 'fest', 'events', 'admins', 'bmanage', 'backup'];
 const isOwner = () => !!(ME && ME.owner);
+const MENU_ICONS = {
+  bulletin: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  account: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/>',
+  pay: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v6h-6M17 18h0"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
+  fest: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2.5 0-5-1-5-3s3 -2 5 3c2-5 5-5 5-3s-2.5 3-5 3"/>',
+  logs: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  events: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13.2l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z"/>',
+  admins: '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  bmanage: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
+  backup: '<path d="M7 18a4.5 4.5 0 01-.6-9A6 6 0 0118 9.5a4 4 0 01-1 8.5"/><path d="M12 11v9M9 17l3 3 3-3"/>',
+  me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  out: '<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M9 16l-4-4 4-4M5 12h11"/>'
+};
 function buildMenu() {
   const items = isAdmin()
     ? [['bulletin', '주보', '이번 주 예배 · 광고'], ['account', '내 통장', '받고 쓴 내역 · 참여한 이벤트'], ['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제'], ['bmanage', '주보 관리', '새 주보 올리기 · 지난 주보 수정']]
     : [['bulletin', '주보', '이번 주 예배 · 광고'], ['account', '내 통장', '받고 쓴 내역 · 참여한 이벤트'], ['pay', '결제 QR', '잔치 때 보여 주기'], ['mail', '우편함', '공지 확인']];
   if (isOwner()) items.splice(items.findIndex(x => x[0] === 'bmanage') + 1, 0, ['backup', '백업', '엑셀로 받기 · 되살리기 (최고 관리자)']);
-  $('#menuList').innerHTML = items.map(([t, a, b]) => `<button class="mi" data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + `<hr><button class="mi" data-t="me"${tab === 'me' ? ' aria-current="page"' : ''}><span>내 정보</span><small>이름 · 가입일 · 번호 바꾸기</small></button><button class="mi" data-out="1">로그아웃<small>이 기기에서 나가기</small></button>`;
+  const ic = k => `<svg class="mic" viewBox="0 0 24 24" aria-hidden="true">${MENU_ICONS[k] || ''}</svg>`;
+  const row = ([t, a, b]) => `<button class="mi" data-t="${t}"${t === tab ? ' aria-current="page"' : ''}>${ic(t)}<span class="mt"><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></span></button>`;
+  const split = items.findIndex(x => x[0] === 'people');
+  const main = split < 0 ? items : items.slice(0, split), mng = split < 0 ? [] : items.slice(split);
+  $('#menuList').innerHTML = `<p class="msec">메뉴</p>` + main.map(row).join('') + (mng.length ? `<p class="msec">관리</p>` + mng.map(row).join('') : '') +
+    `<p class="msec">계정</p>` + row(['me', '내 정보', '이름 · 가입일 · 번호 바꾸기']) + `<button class="mi" data-out="1">${ic('out')}<span class="mt"><span>로그아웃</span><small>이 기기에서 나가기</small></span></button>`;
 }
 // 왼쪽에서 밀려 나오는 드로어 메뉴
 const isMenuOpen = () => $('#menu').classList.contains('open');
 const menuOpen = o => {
   const m = $('#menu'); if (o === isMenuOpen()) return;
-  if (o && ME) { $('#dName').textContent = ME.name + (isAdmin() ? ' · 관리자' : ''); $('#dBal').textContent = num(ME.balance) }
+  if (o && ME) { $('#dName').textContent = ME.name + (isAdmin() ? ' · 관리자' : ''); $('#dAv').textContent = ME.name.slice(-2); $('#dBal').textContent = num(ME.balance) }
   m.classList.toggle('open', o); $('#menuDim').classList.toggle('open', o); m.setAttribute('aria-hidden', !o);
   if (!o) { m.classList.add('closing'); setTimeout(() => m.classList.remove('closing'), 360) }
   $('#menuBtn').setAttribute('aria-expanded', o); $('#menuBtn').setAttribute('aria-label', o ? '메뉴 닫기' : '메뉴 열기');
