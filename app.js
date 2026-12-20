@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261221030951';
+const VER = '20261221032808';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -898,6 +898,20 @@ $('#rcClose').onclick = () => { closePay(); setTimeout(() => $('#payCodeIn').foc
 $('#payScanBtn').onclick = () => startScan('pay');
 $('#payCodeForm').onsubmit = e => { e.preventDefault(); const d = $('#payCodeIn').value.replace(/\D/g, ''); $('#payCodeIn').value = ''; if (d.length !== 16) return toast('코드 16자리를 확인해 주세요'); payLookup(d) };
 
+
+// ===== 어둡게 보기 =====
+const TH_KEY = 'anb-theme', thMQ = matchMedia('(prefers-color-scheme: dark)');
+const thSaved = () => { try { return localStorage.getItem(TH_KEY) } catch (e) { return null } };
+function applyTheme(anim) {
+  const s = thSaved(), dark = s ? s === 'dark' : thMQ.matches, h = document.documentElement;
+  if (anim) { h.classList.add('thAnim'); setTimeout(() => h.classList.remove('thAnim'), 350) }
+  if (dark) h.dataset.theme = 'dark'; else delete h.dataset.theme;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#0e0b1a' : '#ffffff';
+  const b = $('#thBtn'); if (b) { b.setAttribute('aria-checked', dark); $('#thSub').textContent = s ? (dark ? '켜짐' : '꺼짐') : '기기 설정을 따라요' }
+}
+$('#thBtn').onclick = () => { const dark = document.documentElement.dataset.theme !== 'dark'; try { localStorage.setItem(TH_KEY, dark ? 'dark' : 'light') } catch (e) {} applyTheme(true) };
+thMQ.addEventListener && thMQ.addEventListener('change', () => applyTheme(true));
+applyTheme(false);
 // ===== 시작 =====
 let rtStarted = false;
 function enterApp(msg) {
