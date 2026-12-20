@@ -197,6 +197,7 @@ section.tab{padding:18px 0}
 </style>
 <section class="tab" id="t-home">
   <h2 class="homeT" id="homeT">달란트 현황</h2>
+  <button class="pendBar hide" id="bkBar" type="button"><span id="bkBarTxt">백업한 지 30일이 지났어요</span><span>백업하기 ›</span></button>
   <button class="pendBar hide" id="pendBar"><span>가입 승인 대기 <b id="pendN">0</b>명</span><span>확인하기 ›</span></button>
   <button id="homeWord" type="button"><span class="tg" id="hwTag">이번 주 말씀</span><b id="hwTitle"></b><span class="muted" id="hwSub"></span><span class="go">주보 보기 →</span></button>
   <div class="payRow"><button class="payBtn" id="payBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>결제 QR 보여 주기</button></div>
@@ -628,6 +629,39 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 .pubNote{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:14px;padding:14px}
 .pubNote input{width:44px;height:26px;min-height:26px;accent-color:#5b2eff}
 </style>
+<style>
+#t-backup .bkCard{display:grid;gap:10px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--card);margin-bottom:12px}
+#t-backup .bkCard h3{margin:0;font-size:17px}
+#t-backup .bkCard p{margin:0}
+#t-backup .bkOwner{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;background:var(--tint);color:var(--priInk);border-radius:99px;padding:4px 10px;justify-self:start}
+.rsT{width:100%;border-collapse:collapse;font-size:15px}
+.rsT th,.rsT td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right}
+.rsT th:first-child,.rsT td:first-child{text-align:left;color:var(--mute)}
+.rsT th{font-size:13px;color:var(--mute);font-weight:600}
+.rsWarn{margin:0;padding:12px 14px;border-radius:12px;background:#fdecef;color:#9b1c33;font-size:14px;line-height:1.5}
+</style>
+<section class="tab hide" id="t-backup">
+  <div class="bkCard">
+    <span class="bkOwner">최고 관리자만 볼 수 있어요</span>
+    <h3>엑셀로 백업 받기</h3>
+    <p class="muted">회원 · 달란트 기록 · 이벤트 · 공지 · 주보를 엑셀 파일 하나로 받아요. 회원 번호(4자리)는 넣지 않아요.</p>
+    <button type="button" class="pri" id="bkGo">엑셀로 백업 받기</button>
+    <p class="muted" id="bkLast" style="font-size:13px"></p>
+  </div>
+  <div class="bkCard hide" id="bkUndo" style="border-color:#f5d9b0;background:#fff8ee">
+    <h3>되살리기 취소</h3>
+    <p class="muted" id="bkUndoTxt"></p>
+    <button type="button" class="ghost" id="bkUndoBtn">되살리기 전으로 돌아가기</button>
+  </div>
+  <div class="bkCard">
+    <h3>백업 파일로 되살리기</h3>
+    <p class="muted">받아 둔 백업 파일로 그때 상태로 되돌려요. 지금 데이터가 바뀌니 신중하게 해 주세요.</p>
+    <button type="button" class="ghost" id="bkRestore">백업 파일 고르기</button>
+    <input type="file" id="bkFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hide">
+  </div>
+  <h3 class="s" style="margin:18px 0 8px">최근 되살리기</h3>
+  <div class="list" id="bkHist"></div>
+</section>
 <section class="tab hide" id="t-bmanage">
   <div id="bmList">
     <button type="button" class="pri" id="bmNew" style="width:100%">+ 새 주보 만들기</button>
@@ -813,6 +847,12 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
     <label class="pubOpt"><input type="radio" name="pubWhen" value="at"><span style="flex:1"><b>날짜 정해서 예약</b><small>그 시각이 되면 자동으로 보여요</small><input type="datetime-local" id="pubAt" aria-label="예약 시각"></span></label>
     <label class="pubNote"><span><b style="display:block">우편함에 알림 같이 보내기</b><small class="muted">“○월 ○일 주보가 올라왔어요” 공지가 모두에게 가요</small></span><input type="checkbox" id="pubNotify" role="switch" checked></label>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="ghost" id="pubCancel">취소</button><button type="button" class="pri" id="pubGo">올리기</button></div>
+  </div>
+</div>
+<div class="ov hide" id="rsOv">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="백업 파일로 되살리기">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">백업 파일로 되살리기</b><button type="button" class="ghost" id="rsClose" aria-label="닫기" style="min-height:40px;width:40px;padding:0">×</button></div>
+    <div id="rsBody" style="display:grid;gap:12px"></div>
   </div>
 </div>
 <div class="ov hide" id="askOv">
@@ -1073,10 +1113,11 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .fsList button[aria-selected="true"] svg{opacity:1}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-<script src="bulletin.js?v=20261220235308"></script>
-<script src="app.js?v=20261220235308" defer></script>
-<script src="bmanage.js?v=20261220235308" defer></script>
-<script src="select.js?v=20261220235308" defer></script>
-<script src="back.js?v=20261220235308" defer></script>
+<script src="bulletin.js?v=20261221024753"></script>
+<script src="app.js?v=20261221024753" defer></script>
+<script src="bmanage.js?v=20261221024753" defer></script>
+<script src="backup.js?v=20261221024753" defer></script>
+<script src="select.js?v=20261221024753" defer></script>
+<script src="back.js?v=20261221024753" defer></script>
 </body>
 </html>

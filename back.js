@@ -7,7 +7,7 @@
 const CLOSE = {
   giveOv: '#gClose', askOv: '#askNo', scanOv: '#scanClose', resOv: '#resOk', rateOv: '#rateLater',
   ratingsOv: '#rtClose', payQrOv: '#pqClose', payOv: '#rcClose', posterOv: '#pClose', renOv: '#renNo',
-  noteOv: '#nClose', composeOv: '#cpCancel', claimsOv: '#cClose', pubOv: '#pubCancel'
+  noteOv: '#nClose', composeOv: '#cpCancel', claimsOv: '#cClose', pubOv: '#pubCancel', rsOv: '#rsClose'
 };
 const layers = () => {
   const out = [];

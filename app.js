@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261220235308';
+const VER = '20261221024753';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -116,13 +116,15 @@ async function signOut() { if (!await ask('로그아웃', '이 기기에서 로�
 function showAuth() { $('#app').classList.add('hide'); $('#auth').classList.remove('hide'); menuOpen(false); stopScan() }
 
 // ===== 메뉴 / 화면 이동 =====
-const TITLES = { bmanage: '주보 관리', me: '내 정보', bulletin: '주보', account: '내 통장', mail: '우편함', people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
+const TITLES = { backup: '백업', bmanage: '주보 관리', me: '내 정보', bulletin: '주보', account: '내 통장', mail: '우편함', people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
 let UNREAD = 0;
-const ADMIN_ONLY = ['people', 'fest', 'events', 'admins', 'bmanage'];
+const ADMIN_ONLY = ['people', 'fest', 'events', 'admins', 'bmanage', 'backup'];
+const isOwner = () => !!(ME && ME.owner);
 function buildMenu() {
   const items = isAdmin()
     ? [['bulletin', '주보', '이번 주 예배 · 광고'], ['account', '내 통장', '받고 쓴 내역 · 참여한 이벤트'], ['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제'], ['bmanage', '주보 관리', '새 주보 올리기 · 지난 주보 수정']]
     : [['bulletin', '주보', '이번 주 예배 · 광고'], ['account', '내 통장', '받고 쓴 내역 · 참여한 이벤트'], ['pay', '결제 QR', '잔치 때 보여 주기'], ['mail', '우편함', '공지 확인']];
+  if (isOwner()) items.splice(items.findIndex(x => x[0] === 'bmanage') + 1, 0, ['backup', '백업', '엑셀로 받기 · 되살리기 (최고 관리자)']);
   $('#menuList').innerHTML = items.map(([t, a, b]) => `<button class="mi" data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + `<hr><button class="mi" data-t="me"${tab === 'me' ? ' aria-current="page"' : ''}><span>내 정보</span><small>이름 · 가입일 · 번호 바꾸기</small></button><button class="mi" data-out="1">로그아웃<small>이 기기에서 나가기</small></button>`;
 }
 // 왼쪽에서 밀려 나오는 드로어 메뉴
@@ -138,7 +140,7 @@ const menuOpen = o => {
 };
 let keepCard = false;
 function show(t) {
-  if (!TITLES[t] || (!isAdmin() && ADMIN_ONLY.includes(t))) t = 'home';
+  if (!TITLES[t] || (!isAdmin() && ADMIN_ONLY.includes(t)) || (t === 'backup' && !isOwner())) t = 'home';
   tab = t;
   $$('#menu [data-t]').forEach(x => x.dataset.t === t ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
   $$('section.tab').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
@@ -186,6 +188,7 @@ function load(t) {
   if (t === 'account') return loadAccount();
   if (t === 'me') return loadMe();
   if (t === 'bmanage') return window.BMANAGE && window.BMANAGE.render();
+  if (t === 'backup') return window.BACKUP && window.BACKUP.render();
   if (t === 'bulletin') return window.BULLETIN && window.BULLETIN.render();
 }
 const fail = e => toast(e.message || '문제가 생겼어요');
@@ -193,7 +196,7 @@ const fail = e => toast(e.message || '문제가 생겼어요');
 // ===== 홈 =====
 async function loadHome() {
   try {
-    const h = await call('home'); ME = h.me; renderMe(); if (window.BULLETIN) window.BULLETIN.home();
+    const h = await call('home'); ME = h.me; renderMe(); if (window.BULLETIN) window.BULLETIN.home(); if (window.BACKUP) window.BACKUP.home();
     setUnread(h.mail ? +h.mail.unread : 0); const lt = h.mail && h.mail.latest;
     $('#mailBar').classList.toggle('hide', !UNREAD || !lt); if (lt) { $('#mailTitle').textContent = lt.title; $('#mailN').textContent = UNREAD; $('#mailBar').dataset.id = lt.id }
     const pn = h.stats ? h.stats.pending || 0 : 0; $('#pendBar').classList.toggle('hide', !pn); $('#pendN').textContent = pn;
@@ -886,7 +889,7 @@ function enterApp(msg) {
 
 // ===== 합친 앱: 아래 메뉴 · 주보 카드 =====
 // 주보(bulletin.js)와 주보 관리(bmanage.js)가 쓰는 공용 기능
-window.APP = { call, toast, ask, fail, nav, isAdmin };
+window.APP = { call, toast, ask, fail, nav, isAdmin, isOwner };
 $('#tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; if (t === 'home') return goHome(); if (t === 'account') acctId = null; if (t === tab && !(t === 'account' && acctId)) return window.scrollTo({ top: 0, behavior: 'smooth' }); nav(t) };
 $('#homeWord').onclick = () => nav('bulletin');
 { const d = $('.dMe'); d.setAttribute('role', 'button'); d.tabIndex = 0; d.setAttribute('aria-label', '내 정보 보기'); d.onclick = () => nav('me'); d.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nav('me') } } }
