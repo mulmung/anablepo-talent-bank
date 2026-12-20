@@ -3,6 +3,6 @@
 V=$(date +%Y%m%d%H%M%S)
 sed -i -E "s/const VER = '[^']*';/const VER = '$V';/" app.js
 sed -i -E "s/app\.js\?v=[^\"]*\"/app.js?v=$V\"/" index.html
-sed -i -E "s/(bulletin|bmanage|select)\.js(\?v=[^\"]*)?\"/\1.js?v=$V\"/g" index.html
+sed -i -E "s/(bulletin|bmanage|select|back)\.js(\?v=[^\"]*)?\"/\1.js?v=$V\"/g" index.html
 printf '{"v":"%s"}\n' "$V" > version.json
 echo "version $V"
