@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261218094737';
+const VER = '20261220233457';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -116,14 +116,14 @@ async function signOut() { if (!await ask('로그아웃', '이 기기에서 로�
 function showAuth() { $('#app').classList.add('hide'); $('#auth').classList.remove('hide'); menuOpen(false); stopScan() }
 
 // ===== 메뉴 / 화면 이동 =====
-const TITLES = { account: '내 통장', mail: '우편함', people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
+const TITLES = { bmanage: '주보 관리', me: '내 정보', bulletin: '주보', account: '내 통장', mail: '우편함', people: '명단', fest: '달란트 잔치', logs: '기록', events: '이벤트', admins: '관리자' };
 let UNREAD = 0;
-const ADMIN_ONLY = ['people', 'fest', 'events', 'admins'];
+const ADMIN_ONLY = ['people', 'fest', 'events', 'admins', 'bmanage'];
 function buildMenu() {
   const items = isAdmin()
-    ? [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제']]
-    : [['account', '내 통장', '받고 쓴 내역 · 내 정보'], ['pay', '결제 QR', '잔치 때 보여 주기'], ['mail', '우편함', '공지 확인']];
-  $('#menuList').innerHTML = items.map(([t, a, b]) => `<button class="mi" data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + '<hr><button class="mi" data-out="1">로그아웃<small>이 기기에서 나가기</small></button>';
+    ? [['bulletin', '주보', '이번 주 예배 · 광고'], ['account', '내 통장', '받고 쓴 내역 · 참여한 이벤트'], ['mail', '우편함', '공지 확인 · 공지 보내기'], ['people', '명단', '가입 승인 · 달란트 지급'], ['fest', '달란트 잔치', '상품을 골라 달란트 사용'], ['logs', '기록', '지급 · 사용 내역과 되돌리기'], ['events', '이벤트', '이벤트 만들기 · QR 인쇄'], ['admins', '관리자', '관리자 지정 · 해제'], ['bmanage', '주보 관리', '새 주보 올리기 · 지난 주보 수정']]
+    : [['bulletin', '주보', '이번 주 예배 · 광고'], ['account', '내 통장', '받고 쓴 내역 · 참여한 이벤트'], ['pay', '결제 QR', '잔치 때 보여 주기'], ['mail', '우편함', '공지 확인']];
+  $('#menuList').innerHTML = items.map(([t, a, b]) => `<button class="mi" data-t="${t}"${t === tab ? ' aria-current="page"' : ''}><span>${a}${t === 'mail' && UNREAD ? `<span class="mbadge">${UNREAD}</span>` : ''}</span><small>${b}</small></button>`).join('') + `<hr><button class="mi" data-t="me"${tab === 'me' ? ' aria-current="page"' : ''}><span>내 정보</span><small>이름 · 가입일 · 번호 바꾸기</small></button><button class="mi" data-out="1">로그아웃<small>이 기기에서 나가기</small></button>`;
 }
 // 왼쪽에서 밀려 나오는 드로어 메뉴
 const isMenuOpen = () => $('#menu').classList.contains('open');
@@ -142,12 +142,14 @@ function show(t) {
   tab = t;
   $$('#menu [data-t]').forEach(x => x.dataset.t === t ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
   $$('section.tab').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
+  $$('#tabbar [data-t]').forEach(x => x.dataset.t === t && !acctId ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
   $('#secHead').classList.toggle('hide', t === 'home');
   if (t !== 'account') acctId = null;
   if (TITLES[t]) $('#secTitle').textContent = t === 'logs' && !isAdmin() ? '내 기록' : t === 'account' && acctId ? '통장 보기' : TITLES[t];
   menuOpen(false); if (t !== 'people' && selMode) exitSel(); window.scrollTo(0, 0);
   if (t === 'people') { staggerPeople = true; if (MEMBERS.length) renderPeople() }
-  if (t === 'home') ['#stN', '#stT', '#stD', '#stU'].concat(keepCard ? [] : ['#myBalN']).forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.d }); // 홈에 올 때마다 0부터 다시 굴러가게
+  if (t === 'people') ['#stN', '#stT', '#stD', '#stU'].forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.d });
+  if (t === 'home') (keepCard ? [] : ['#myBalN']).forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.d }); // 홈에 올 때마다 0부터 다시 굴러가게
   load(t);
 }
 function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
@@ -167,17 +169,9 @@ function prefillAccount() {
 window.addEventListener('hashchange', () => {
   const t = location.hash.slice(1) || 'home'; if (!TITLES[t]) fromHome = false;
   const shared = (tab === 'home' && t === 'account' && !acctId) || (tab === 'account' && !acctId && (t === 'home' || !TITLES[t]));
-  if (shared && document.startViewTransition && !reduceMotion) {
-    document.documentElement.classList.add('vt');
-    if (t === 'account') prefillAccount();
-    keepCard = t !== 'account';
-    const vt = document.startViewTransition(() => { show(t); keepCard = false });
-    vt.finished.finally(() => document.documentElement.classList.remove('vt'));
-  } else {
-    if (shared) { const sec = $('#t-' + (t === 'account' ? 'account' : 'home')); sec.classList.remove('pgIn'); void sec.offsetWidth; sec.classList.add('pgIn') } // 지원 안 되는 폰은 부드럽게 올라오기
-    if (t === 'account') prefillAccount();
-    show(t);
-  }
+  // 홈 ↔ 내 통장에서 보라색 카드가 커지던 전환 모션은 뺐어요. 다른 화면처럼 바로 바뀌어요.
+  if (t === 'account' && shared) prefillAccount();
+  show(t);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { menuOpen(false); closeGive(); if (PQ) closePayQR(); $('#rateOv').classList.add('hide'); $('#ratingsOv').classList.add('hide'); $('#noteOv').classList.add('hide'); $('#composeOv').classList.add('hide'); $('#renOv').classList.add('hide'); stopScan(); $('#posterOv').classList.add('hide') } });
 
@@ -190,18 +184,19 @@ function load(t) {
   if (t === 'admins') return loadMembers();
   if (t === 'mail') return loadMail();
   if (t === 'account') return loadAccount();
+  if (t === 'me') return loadMe();
+  if (t === 'bmanage') return window.BMANAGE && window.BMANAGE.render();
+  if (t === 'bulletin') return window.BULLETIN && window.BULLETIN.render();
 }
 const fail = e => toast(e.message || '문제가 생겼어요');
 
 // ===== 홈 =====
 async function loadHome() {
   try {
-    const h = await call('home'); ME = h.me; renderMe();
-    $('#adminStats').classList.toggle('hide', !h.stats);
+    const h = await call('home'); ME = h.me; renderMe(); if (window.BULLETIN) window.BULLETIN.home();
     setUnread(h.mail ? +h.mail.unread : 0); const lt = h.mail && h.mail.latest;
     $('#mailBar').classList.toggle('hide', !UNREAD || !lt); if (lt) { $('#mailTitle').textContent = lt.title; $('#mailN').textContent = UNREAD; $('#mailBar').dataset.id = lt.id }
     const pn = h.stats ? h.stats.pending || 0 : 0; $('#pendBar').classList.toggle('hide', !pn); $('#pendN').textContent = pn;
-    if (h.stats) { roll($('#stN'), h.stats.n); roll($('#stT'), h.stats.total); roll($('#stD'), h.stats.given); roll($('#stU'), h.stats.used) }
     const ev = h.events || []; HOMEEV = ev;
     $('#homeEvents').innerHTML = ev.length ? ev.map(e => `<div class="ev${e.claimed ? ' done' : ''}">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></div>
@@ -214,7 +209,7 @@ function renderMe() {
   if (!ME) return;
   $('#meChip').innerHTML = `${esc(ME.name)} · <b>${num(ME.balance)}</b>`;
   roll($('#myBalN'), ME.balance); $('#myName').textContent = ME.name + (isAdmin() ? ' · 관리자' : '');
-  $('#homeT').textContent = isAdmin() ? '달란트 현황' : `${ME.name}님의 달란트`;
+  $('#homeT').textContent = `${ME.name}님의 달란트`;
 }
 $('#pendBar').onclick = () => nav('people');
 $('#myBal').onclick = () => { acctId = null; nav('account') };
@@ -224,9 +219,16 @@ $('#evRefresh').onclick = () => { loadHome(); toast('새로고침했어요') };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && token && tab === 'home') loadHome() });
 
 // ===== 명단 =====
+// 달란트 현황(등록 인원 · 모두 가진 달란트 · 오늘 지급 · 오늘 사용)은 홈이 아니라 명단 위에 보여 줘요.
+async function loadStats() {
+  try {
+    const h = await call('home'); $('#adminStats').classList.toggle('hide', !h.stats);
+    if (h.stats) { roll($('#stN'), h.stats.n); roll($('#stT'), h.stats.total); roll($('#stD'), h.stats.given); roll($('#stU'), h.stats.used) }
+  } catch (e) { fail(e) }
+}
 let PENDING = [];
 let staggerPeople = false;
-async function loadMembers() { try { const all = await call('admin_members'); MEMBERS = all.filter(m => m.status !== 'pending'); PENDING = all.filter(m => m.status === 'pending').sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); renderReq(); renderPeople(); renderFest(); renderAdmins() } catch (e) { fail(e) } }
+async function loadMembers() { try { const all = await call('admin_members'); MEMBERS = all.filter(m => m.status !== 'pending'); PENDING = all.filter(m => m.status === 'pending').sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); renderReq(); renderPeople(); renderFest(); renderAdmins(); if (tab === 'people') loadStats() } catch (e) { fail(e) } }
 function renderReq() {
   $('#reqBox').classList.toggle('hide', !PENDING.length); $('#reqN').textContent = PENDING.length + '명';
   $('#reqList').innerHTML = PENDING.map(p => `<div class="row req"><div class="nm" style="cursor:default"><b>${esc(p.name)}</b><div class="muted">${fmtT(p.created_at)} 신청</div></div><button class="ghost danger" data-rej="${esc(p.id)}">거절</button><button class="ok" data-apv="${esc(p.id)}">승인</button></div>`).join('');
@@ -359,7 +361,7 @@ $('#eDel').onclick = async () => {
 // ===== 우편함 =====
 let INBOX = [], SENT = [], mTab = 'in', openAfter = null, cpEdit = null, cpTarget = 'all';
 const cpSel = new Set();
-function setUnread(n) { UNREAD = Math.max(0, n | 0); $('#menuDot').textContent = UNREAD > 99 ? '99+' : UNREAD; $('#menuDot').classList.toggle('hide', !UNREAD); buildMenu() }
+function setUnread(n) { UNREAD = Math.max(0, n | 0); $('#tabMail').textContent = UNREAD > 99 ? '99+' : UNREAD; $('#tabMail').classList.toggle('hide', !UNREAD); $('#menuDot').textContent = UNREAD > 99 ? '99+' : UNREAD; $('#menuDot').classList.toggle('hide', !UNREAD); buildMenu() }
 function setMTab(t) {
   mTab = isAdmin() ? t : 'in';
   $$('#mailTabs [data-mt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mt === mTab));
@@ -456,10 +458,14 @@ async function loadAccount() {
     $('#acTop').innerHTML = (a.top || []).length ? '<div class="muted" style="margin-top:4px">많이 받은 이유 TOP 3</div>' + a.top.map((t, i) => `<div class="topr"><span class="rk">${i + 1}</span><span class="nm2">${esc(t.reason)}</span><span class="ct">${num(t.count)}번</span><span class="am">+${num(t.amount)}</span></div>`).join('') : '';
     renderTx();
     $('#acEv').innerHTML = a.events.length ? a.events.map(e => `<div class="row"><div class="nm" style="cursor:default"><b>${esc(e.title)}</b><div class="muted">${fmtD(e.at)}</div>${ratingLine(e.rating)}</div><div style="display:grid;gap:6px;justify-items:end"><b style="color:var(--priInk)">+${num(e.reward)}</b>${self ? `<button class="myr" data-rate="${e.id}">${e.mine != null ? '내 별점 ' + (+e.mine).toFixed(1) : '평가하기'}</button>` : ''}</div></div>`).join('') : '<div class="empty"><b>아직 참여한 이벤트가 없어요</b>QR을 찍으면 여기에 모여요.</div>';
-    $('#acInfoT').textContent = self ? '내 정보' : '정보';
-    const jd = new Date(m.created_at);
+  } catch (e) { fail(e) }
+}
+// 내 정보: 메뉴 맨 아래(로그아웃 바로 위)에서 들어와요. 이름 · 가입일 · 구분 · 번호 바꾸기
+async function loadMe() {
+  try {
+    const m = (await call('my_account')).me, jd = new Date(m.created_at);
     $('#acInfo').innerHTML = `<div class="r"><span>이름</span><b>${esc(m.name)}</b></div><div class="r"><span>가입일</span><b>${jd.getFullYear()}년 ${jd.getMonth() + 1}월 ${jd.getDate()}일</b></div><div class="r"><span>구분</span><b>${m.role === 'admin' ? '관리자' : '회원'}</b></div>`;
-    $('#pinBox').classList.toggle('hide', !self); $('#pinBox').open = false;
+    $('#pinBox').open = false;
   } catch (e) { fail(e) }
 }
 async function refreshAccount() { try { const a = await call('my_account', acctId ? { p_member: acctId } : {}); ACC = a; roll($('#acBal'), a.me.balance); $('#acMIn').textContent = '+' + num(a.sum.month_in); $('#acMOut').textContent = '−' + num(a.sum.month_out); renderTx() } catch (e) {} }
@@ -877,6 +883,13 @@ function enterApp(msg) {
   renderMe(); buildMenu(); show(location.hash.slice(1)); if (msg) toast(msg);
   const p = ls.get(PEND); if (p) { ls.set(PEND, null); setTimeout(() => claim(p), 300) }
 }
+
+// ===== 합친 앱: 아래 메뉴 · 주보 카드 =====
+// 주보(bulletin.js)와 주보 관리(bmanage.js)가 쓰는 공용 기능
+window.APP = { call, toast, ask, fail, nav, isAdmin };
+$('#tabbar').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; if (t === 'home') return goHome(); if (t === 'account') acctId = null; if (t === tab && !(t === 'account' && acctId)) return window.scrollTo({ top: 0, behavior: 'smooth' }); nav(t) };
+$('#homeWord').onclick = () => nav('bulletin');
+{ const d = $('.dMe'); d.setAttribute('role', 'button'); d.tabIndex = 0; d.setAttribute('aria-label', '내 정보 보기'); d.onclick = () => nav('me'); d.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nav('me') } } }
 (async function init() {
   const qs = new URLSearchParams(location.search), ev = qs.get('ev');
   if (ev) ls.set(PEND, ev);
