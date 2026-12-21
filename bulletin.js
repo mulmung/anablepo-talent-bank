@@ -13,6 +13,11 @@ function shape(b) {
   return { ...b, label: `${m}월 ${dd}일`, month: `${d.getFullYear()}년 ${m}월`, day: `${dd}일`, dateText: `${d.getFullYear()}. ${m}. ${dd}`, title: sm[2] || '(설교 제목 없음)' };
 }
 const subOf = w => { const s = (w.order || []).find(o => o[0] === '설교'), r = (w.order || []).find(o => o[0] === '성경봉독'); return [r && r[1], s && s[1]].filter(Boolean).join(' · ') };
+// 이번 주 = 오늘이 일요일이면 오늘, 아니면 다가오는 일요일 (월~토에는 다음 주일 주보가 "이번 주")
+function thisSunday() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return d }
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const sunLabel = () => { const d = thisSunday(); return `${d.getMonth() + 1}월 ${d.getDate()}일` };
+const isNow = w => !!w && w.date === ymd(thisSunday());
 let WEEKS = [], COMMON = null, cur = 0, built = false, preview = null;
 const toast = m => window.APP ? window.APP.toast(m) : null;
 
@@ -23,8 +28,9 @@ async function home() {
   const h = q('#homeWord'); if (!h || !window.APP) return;
   try { await fetchAll() } catch (e) { return }
   if (!WEEKS.length) { h.classList.add('hide'); return }
-  const w = WEEKS[0]; h.classList.remove('hide');
-  q('#hwTag').textContent = '이번 주 말씀 · ' + w.label; q('#hwTitle').textContent = w.title; q('#hwSub').textContent = subOf(w);
+  const w = WEEKS[0], now = isNow(w); h.classList.remove('hide'); h.classList.toggle('none', !now);
+  if (now) { q('#hwTag').textContent = '이번 주 말씀 · ' + w.label; q('#hwTitle').textContent = w.title; q('#hwSub').textContent = subOf(w); q('#hwGo').textContent = '주보 보기 →' }
+  else { q('#hwTag').textContent = '이번 주 주보 · ' + sunLabel(); q('#hwTitle').textContent = '아직 올라오지 않았어요'; q('#hwSub').textContent = `지난 주보: ${w.label} · ${w.title}`; q('#hwGo').textContent = '지난 주보 보기 →' }
 }
 function common(c) {
   if (!c) return;
@@ -40,8 +46,10 @@ function show(i, top) {
   q('#bPreview').classList.toggle('hide', !preview);
   common(preview ? preview.common : COMMON);
   if (empty) return;
-  cur = i; const w = list[i], latest = i === 0;
-  q('#bTag').textContent = preview ? '미리보기' : latest ? '이번 주 말씀' : w.label + ' 말씀';
+  cur = i; const w = list[i], latest = i === 0, now = !preview && isNow(w);
+  q('#bTag').textContent = preview ? '미리보기' : now ? '이번 주 말씀' : w.label + ' 말씀';
+  q('#bNotYet').classList.toggle('hide', !!preview || isNow(WEEKS[0]));
+  q('#bNotYet').querySelector('b').textContent = `이번 주(${sunLabel()}) 주보는 아직 없어요`;
   q('#bTitle').textContent = w.title; q('#bSub').textContent = [subOf(w), w.dateText].filter(Boolean).join(' · ');
   q('#bPlace').textContent = w.place || '';
   q('#bWk').textContent = w.label + ' 주보';
@@ -60,7 +68,7 @@ function show(i, top) {
   }).join('') : '<p class="muted" style="margin:0">이번 주 광고가 없어요</p>';
   const groups = []; list.forEach((x, k) => { let g = groups.find(y => y.m === x.month); if (!g) groups.push(g = { m: x.month, items: [] }); g.items.push([x, k]) });
   q('#bArcWrap').classList.toggle('hide', !!preview);
-  q('#bArc').innerHTML = groups.map(g => `<div class="card bArcBox"><b class="muted">${esc(g.m)}</b>${g.items.map(([x, k]) => `<button type="button" data-wk="${k}"${k === i ? ' aria-current="true"' : ''}><span class="d">${esc(x.day)}</span><span class="t">${esc(x.title)}</span>${k === 0 ? '<span class="now">이번 주</span>' : ''}</button>`).join('')}</div>`).join('');
+  q('#bArc').innerHTML = groups.map(g => `<div class="card bArcBox"><b class="muted">${esc(g.m)}</b>${g.items.map(([x, k]) => `<button type="button" data-wk="${k}"${k === i ? ' aria-current="true"' : ''}><span class="d">${esc(x.day)}</span><span class="t">${esc(x.title)}</span>${k === 0 && isNow(x) ? '<span class="now">이번 주</span>' : ''}</button>`).join('')}</div>`).join('');
   if (top) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

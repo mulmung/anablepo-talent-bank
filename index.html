@@ -285,7 +285,7 @@ section.tab{padding:18px 0}
   <h2 class="homeT" id="homeT">달란트 현황</h2>
   <button class="pendBar hide" id="bkBar" type="button"><span id="bkBarTxt">백업한 지 30일이 지났어요</span><span>백업하기 ›</span></button>
   <button class="pendBar hide" id="pendBar"><span>가입 승인 대기 <b id="pendN">0</b>명</span><span>확인하기 ›</span></button>
-  <button id="homeWord" type="button"><span class="tg" id="hwTag">이번 주 말씀</span><b id="hwTitle"></b><span class="muted" id="hwSub"></span><span class="go">주보 보기 →</span></button>
+  <button id="homeWord" type="button"><span class="tg" id="hwTag">이번 주 말씀</span><b id="hwTitle"></b><span class="muted" id="hwSub"></span><span class="go" id="hwGo">주보 보기 →</span></button>
   <div class="payRow"><button class="payBtn" id="payBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>결제 QR 보여 주기</button></div>
   <button class="myBal" id="myBal" aria-label="내 통장 보기"><div><small>내 달란트</small><b id="myBalN">0</b></div><span class="mbR"><span id="myName"></span><span class="mbGo">내 통장 보기 ›</span></span></button>
   <button class="mailBar hide" id="mailBar"><span class="mi">✉</span><span class="mt"><small>새 편지 <b id="mailN">0</b>통</small><b id="mailTitle"></b></span><span class="ar">›</span></button>
@@ -586,6 +586,8 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 <style>
 #homeWord{width:100%;margin-top:14px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:6px;box-shadow:0 18px 40px rgba(30,15,70,.06);min-height:0;font-weight:inherit}
 #homeWord .tg{justify-self:start;font-size:12px;font-weight:700;background:var(--lime);color:var(--limeInk);border-radius:99px;padding:4px 10px}
+#homeWord.none .tg{background:var(--soft);color:var(--mute)}
+#homeWord.none b{color:var(--mute)}
 #homeWord b{font-size:21px;font-weight:800;letter-spacing:-.03em;margin-top:4px}
 #homeWord .go{font-size:14px;font-weight:700;color:var(--priInk)}
 #bNav{position:sticky;top:61px;z-index:5;margin:0 -16px;padding:8px 16px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -643,6 +645,7 @@ textarea{min-height:140px;line-height:1.55;resize:vertical}
 </style>
 <section class="tab hide" id="t-bulletin">
   <div class="pendBar hide" id="bPreview" role="status" style="cursor:default"><span style="font-size:14px">미리보기 중 · 회원에겐 아직 안 보여요</span><button type="button" class="ghost" id="bPreviewBack" style="min-height:40px;white-space:nowrap;flex:none">‹ 편집</button></div>
+  <div class="card hide" id="bNotYet" style="margin-top:12px;display:grid;gap:4px;background:var(--soft);border-style:dashed"><b>이번 주 주보는 아직 올라오지 않았어요</b><p class="muted" style="margin:0">올라오면 여기에 보여요. 아래는 지난 주보예요.</p></div>
   <div class="card hide" id="bEmpty" style="margin-top:12px;text-align:center"><b>아직 올라온 주보가 없어요</b><p class="muted" style="margin:0">관리자가 주보를 올리면 여기에 보여요.</p></div>
   <div id="bBody">
   <div id="bNav"><div class="seg" role="group" aria-label="주보 섹션"><button type="button" aria-pressed="true">예배</button><button type="button" aria-pressed="false">광고</button><button type="button" aria-pressed="false">섬기는 이들</button><button type="button" aria-pressed="false">헌금</button></div></div>
@@ -1199,12 +1202,12 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .fsList button[aria-selected="true"] svg{opacity:1}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-<script src="bulletin.js?v=20261221151315"></script>
-<script src="app.js?v=20261221151315" defer></script>
-<script src="bmanage.js?v=20261221151315" defer></script>
-<script src="backup.js?v=20261221151315" defer></script>
-<script src="liquid.js?v=20261221151315" defer></script>
-<script src="select.js?v=20261221151315" defer></script>
-<script src="back.js?v=20261221151315" defer></script>
+<script src="bulletin.js?v=20261221193912"></script>
+<script src="app.js?v=20261221193912" defer></script>
+<script src="bmanage.js?v=20261221193912" defer></script>
+<script src="backup.js?v=20261221193912" defer></script>
+<script src="liquid.js?v=20261221193912" defer></script>
+<script src="select.js?v=20261221193912" defer></script>
+<script src="back.js?v=20261221193912" defer></script>
 </body>
 </html>
