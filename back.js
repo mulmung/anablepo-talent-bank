@@ -24,7 +24,17 @@ function sync() {
   // 단, 메뉴 항목처럼 닫으면서 바로 다른 화면으로 이동했다면 그 이동을 되돌리지 않게 그대로 둬요.
   if (pushed > n && !byBack) { const k = pushed - n; pushed = n; if (history.state && history.state.layer) { ignore += k; history.go(-k) } }
 }
+// 메뉴 항목처럼 "창을 닫으면서 다른 화면으로 이동"할 때: 쌓아 둔 창 기록을 먼저 걷어 낸 뒤 이동해요.
+// (먼저 이동하면 창 기록 칸이 새 화면으로 바뀌어 남아서, 홈 버튼·뒤로가기가 엉뚱한 화면으로 가요)
+let after = null;
+window.BACKNAV = {
+  run(fn) {
+    if (pushed > 0 && history.state && history.state.layer) { const k = pushed; pushed = 0; byBack = true; after = fn; history.go(-k) }
+    else fn();
+  }
+};
 addEventListener('popstate', () => {
+  if (after) { const f = after; after = null; byBack = false; f(); sync(); return }
   if (ignore > 0) { ignore--; return }
   const open = layers();
   if (open.length && pushed > 0) {

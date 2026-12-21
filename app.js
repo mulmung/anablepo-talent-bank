@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // ===== 설정 =====
-const VER = '20261221034243';
+const VER = '20261221120916';
 const SB_URL = 'https://aaexwsopfelklwxcfnrx.supabase.co';
 const SB_KEY = 'sb_publishable_POyS-pwtQp9KHYLpLurU-w_vFpIV7Bs'; // 공개용 키 (브라우저에 넣어도 되는 키)
 const TK = 'atb_token', PEND = 'atb_pending_ev';
@@ -174,8 +174,9 @@ function show(t) {
   if (t === 'home') (keepCard ? [] : ['#myBalN']).forEach(k => { const el = $(k); delete el.dataset.v; delete el.dataset.d }); // 홈에 올 때마다 0부터 다시 굴러가게
   load(t);
 }
-function nav(t) { menuOpen(false); if (t === tab) return; if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }
-function goHome() { menuOpen(false); if (tab === 'home') return; if (fromHome) { fromHome = false; history.back() } else location.replace('#') }
+const afterLayers = fn => window.BACKNAV ? window.BACKNAV.run(fn) : fn(); // 열린 메뉴·창 기록을 먼저 걷고 이동
+function nav(t) { menuOpen(false); if (t === tab) return; afterLayers(() => { if (tab === 'home') { fromHome = true; location.hash = t } else location.replace('#' + t) }) }
+function goHome() { menuOpen(false); if (tab === 'home') return; afterLayers(() => { if (fromHome) { fromHome = false; history.back() } else location.replace('#') }) }
 $('#menuBtn').onclick = e => { e.stopPropagation(); menuOpen(!isMenuOpen()) };
 $('#menuX').onclick = () => menuOpen(false); $('#menuDim').onclick = () => menuOpen(false);
 { let sx = null; const d = $('#menu'); d.addEventListener('touchstart', e => { sx = e.touches[0].clientX }, { passive: true }); d.addEventListener('touchmove', e => { if (sx != null && e.touches[0].clientX - sx < -60) { sx = null; menuOpen(false) } }, { passive: true }); d.addEventListener('touchend', () => sx = null) } // 왼쪽으로 밀면 닫기
